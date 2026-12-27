@@ -191,3 +191,14 @@ test('generation is deterministic for a seed', () => {
     assert.deepEqual([...a.tiles], [...b.tiles]); assert.deepEqual(a.enemies, b.enemies); assert.deepEqual(a.props, b.props);
   }
 });
+
+test('every chest can be opened: a reachable tile lies beside it with chests and props blocking', async () => {
+  const { generate, bfs, DIRS } = await import('../src/world/maze.js');
+  const { REALMS } = await import('../src/world/data.js');
+  const { seededRng } = await import('../src/rng.js');
+  for (const realm of REALMS) for (let s = 1; s <= 150; s++) {
+    const L = generate(realm, seededRng(s)), solid = new Set([...L.chests, ...(L.props || [])].map(c => c.y * L.w + c.x));
+    const r = bfs(L, L.start.x, L.start.y, (x, y) => solid.has(y * L.w + x));
+    for (const c of L.chests) assert.ok(DIRS.some(([dx, dy]) => r.dist[(c.y + dy) * L.w + c.x + dx] >= 0), `${realm.id} ${s}: chest ${c.x},${c.y} boxed in`);
+  }
+});

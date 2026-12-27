@@ -239,7 +239,7 @@ export function playRun(seed, opts = {}) {
     if (!go) {      // boxed in by enemies: wait a turn by turning to face one, else give up
       const near = L.enemies.find(e => !e.dead && G.reach(e, p) === 1);
       if (near) { near.awake = true; face(DIRS.findIndex(([dx, dy]) => p.x + dx === near.x && p.y + dy === near.y)); if (G.targets(run, 1).length) { spin('attack', near); continue; } }
-      log.stuck = 'nogoal'; break;
+      log.stuck = 'nogoal'; log.dbg = { p: { ...p }, keys: { ...L.keys }, chests: L.chests.filter(c => !c.open).map(c => [c.x, c.y, c.holds]), pickups: L.pickups.map(k => [k.x, k.y, k.kind]), enemies: L.enemies.filter(e => !e.dead).length, boss: bossAlive }; break;
     }
     if (go.x === p.x && go.y === p.y) {
       if (go.g.exit) {

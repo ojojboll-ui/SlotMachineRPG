@@ -358,7 +358,9 @@ function attemptLevel(realm, P, rng, relax) {
   // Nothing may be cut off: every open tile is reachable with chests and props blocking (props are solid), and also
   // with only the chests blocking (so a prop is never walled in by chests either).
   const reachN = set => { const r = bfs(map, start.x, start.y, (x, y) => set.has(y * w + x)); let n = 0; for (const d of r.dist) if (d >= 0) n++; return n; };
-  const allReachable = () => { let open = 0; for (const t of tiles) if (t !== T.WALL && t !== T.EXIT) open++; return reachN(solid) === open - solid.size && reachN(chestSet) === open - chestSet.size; };
+  // ...and every chest can be opened: it has a reachable open tile beside it
+  const chestsOpenable = () => { const r = bfs(map, start.x, start.y, (x, y) => solid.has(y * w + x)); for (const c of chestSet) if (!DIRS.some(([dx, dy]) => r.dist[c + dy * w + dx] >= 0)) return false; return true; };
+  const allReachable = () => { let open = 0; for (const t of tiles) if (t !== T.WALL && t !== T.EXIT) open++; return reachN(solid) === open - solid.size && reachN(chestSet) === open - chestSet.size && chestsOpenable(); };
   const opaqueClosed = (x, y) => { const t = at(x, y); return t === T.WALL || t === T.EXIT || isDoorTile(t); };
   const opaqueOpen = (x, y) => { const t = at(x, y); return t === T.WALL || t === T.EXIT; };
 
