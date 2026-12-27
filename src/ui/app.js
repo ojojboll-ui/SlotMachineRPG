@@ -15,7 +15,7 @@ import { createParticles } from '../gfx/particles.js';
 import { gfxEvent, sceneSprites, setSpriteHeights } from '../gfx/hooks.js';
 import { buildSymbols } from '../gfx/icons.js';
 import { buildFirstPerson, drawWeapon } from '../gfx/weapons.js';
-import { toCanvas, rgb } from '../gfx/paint.js';
+import { toCanvas } from '../gfx/paint.js';
 import { createPresenter } from '../gfx/crt.js';
 import { initText, text, textWidth, wrap } from './text.js';
 import { createAudio } from '../audio/engine.js';
@@ -451,12 +451,12 @@ export function startApp() {
 
   function drawView(L) {
     // [gfx] sprites (enemy frames, corpses, props), realm look, particles and dynamic lights
-    view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, now, run.target), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
+    view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, now, run.target, RG.dressing), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
     v32.set(view.buf); ctx.putImageData(vimg, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
     // the hunter's weapon
     const bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
-    drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y) }, VW, VH, now);   // [gfx]
+    drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y, 0.15) }, VW, VH, now);   // [gfx]
     // tints
     const tint = (col, a) => { if (a > 0.01) { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } };
     tint('#ff1010', fx.red * 0.45); tint('#40ff60', fx.green * 0.18); tint('#9040ff', fx.purple * 0.35);

@@ -108,7 +108,7 @@ export function buildFirstPerson() {
 
 function tinted(FPW, img, key, light) {
   const lum = (light[0] + light[1] + light[2]) / 3;   // half way to grey, so a warm torch does not turn iron into wood
-  const q = light.map(v => Math.round(Math.max(0.45, Math.min(1.6, (v + lum) * 0.5 * 0.9)) * 16)), k = key + '|' + q.join(',');
+  const q = light.map(v => Math.round(Math.max(0.45, Math.min(1.6, (v + lum) * 0.5 * 0.8)) * 16)), k = key + '|' + q.join(',');
   let c = FPW.cache.get(k);
   if (!c) {
     if (FPW.cache.size > 160) FPW.cache.clear();

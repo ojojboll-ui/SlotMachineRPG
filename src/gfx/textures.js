@@ -32,7 +32,7 @@ function wood(seed, prop) {
       const cx = t.x + (y - 32) * t.lean + Math.sin(y * 0.18 + t.x) * 0.7, ww = t.w + (y > 54 ? (y - 54) * 0.6 : 0), dx = x - cx;
       if (Math.abs(dx) < ww) {
         const u = dx / ww;                                  // -1 left .. 1 right
-        if (u > 0.8) return hex('#6a80c0');                 // moon rim on the right edge
+        if (u > 0.8) return hex('#4a5890');                 // moon rim on the right edge
         let v = 0.5 - u * 0.25 + (n(x * 0.6, y * 2.5) - 0.5) * 0.5;
         if (((y * 3 + (t.x | 0) * 7) % 11 === 0) && Math.abs(u) < 0.7) v -= 0.3;   // bark furrows
         if (t.mossy && y > 40 && n(x * 1.3, y * 0.7 + 50) > 0.55 && u < 0.2) return rp(MOSS, n(x * 3, y * 3), x, y);
@@ -90,7 +90,7 @@ function forestFloor(seed, kind) {
 }
 
 // ------------------------------------------------------------------------------------------------------------- manor
-const WOOD_M = H('#2a160e #4a2a18 #7a4a26 #a86a34'), GILT = hex('#d8a040'), GILT_HI = hex('#ffd27a');
+const WOOD_M = H('#2a160e #4a2a18 #7a4a26 #a86a34'), GILT = hex('#a87428'), GILT_HI = hex('#d8a040');
 function wallpaperFn(seed, col) {
   const n = fbm(seed, TS, 8, 2);
   const paper = col === 0 ? H('#3a0e1c #5a1628 #82263a #a8404a') : H('#1a1a30 #2a2a48 #3e3e64 #585884'), motif = col === 0 ? H('#6e2236 #8e3046') : H('#3a3a5e #4e4e78');

@@ -1,6 +1,25 @@
 // Glue between the game screen (src/ui/app.js) and the renderer: the sprite list for a frame (enemy animation
-// frames, corpses, props), particles and dynamic lights for game events, and the first-person weapon.
-// Kept here so the UI can be reworked without touching the art; app.js calls these three functions.
+// frames, corpses, props), particles and dynamic lights for game events. Kept here so the UI can be reworked
+// without touching the art.
+//
+// Graphics API for the UI (everything is generated in code at start-up or on realm entry):
+//   SPR = buildSprites()                       sprites.js  SPR[look] = { img, h, frames?: { idle[2], walk[4], attack[2|3],
+//                                                          hurt[1], death[4] (last = corpse), summon[1] (bosses) }, eye }
+//                                                          props: log table sarcophagus statue bookcase pew altar tombstone
+//                                                          barrel cage ({ img, h, prop: 1 }); unknown kinds: SPR[k] lacks img
+//   enemyFrame(SPR[look], { die, hurt, atk, walking, summon }, now, id)   sprites.js  the image for an animation state
+//   RG = buildRealmGfx(L, realmId, SPR)        realm.js    textures, look (fog, fog2, ambient, rim), light maps, floors, stains
+//   view.render({ L, ...RG, sky, cam, sprites, doorAnim, particles: PFX, dyn: PFX.lights(), time })   raycast.js
+//        sprite fields: x y img h lift dx flip alpha bright fogK minLight maxLight rimK (1 = target) flash (white 0..1)
+//        tintC [r,g,b] + tintK, shadow (radius, 0 = none). view.ms = last render time, view.lightAt(x, y) = light there.
+//   PFX = createParticles(); PFX.setRealm(RG, id); PFX.update(dt, cam)   particles.js
+//        PFX.spawn(kind, x, y, { z, n, pal, col, to, r, zr })  kinds: blood ichor chunk bone sparks smoke flame leech
+//        banish heal gold muzzle motes.  PFX.light(x, y, r, [r,g,b], ms) = a dynamic light (max 6).
+//   gfxEvent(e, { PFX, A, cam, run, ENEMIES, WEAPONS })   below: particles + lights for game events, and { type: 'fire', weapon }
+//   sceneSprites(L, SPR, A, ENEMIES, cam, now, targetId, RG.dressing)  below: the billboards for a frame
+//   FPW = buildFirstPerson(); drawWeapon(ctx, FPW, key, { fire, swing, bob, sway, light }, VW, VH, now)   weapons.js
+//   buildSymbols() / symbolWins(img)           icons.js    reel symbols and 4 glint frames for wins
+//   presenter.present(canvas, { shake, tint, flash, aberr, bloom })   crt.js
 
 import { enemyFrame } from './sprites.js';
 
@@ -10,8 +29,8 @@ const ICHOR = { drowned: 'ichorGreen', mass: 'gore', waiter: 'ichorGreen', shade
  * Billboards for one frame. A(e) is the UI's per-enemy animation state ({ x, y, hurt, atk, die, heal, wake }),
  * targetId the chosen target (it gets a full-strength rim light).
  */
-export function sceneSprites(L, SPR, A, ENEMIES, cam, now, targetId) {
-  const out = [];
+export function sceneSprites(L, SPR, A, ENEMIES, cam, now, targetId, dressing) {
+  const out = dressing ? dressing.slice() : [];
   for (const d of L.decos) { const s = SPR[d.kind]; if (s && s.img) out.push({ x: d.x + 0.5, y: d.y + 0.5, img: s.img, h: s.h, bright: s.light ? 0.5 : 0, shadow: s.light ? 0 : 0.25 }); }
   for (const p of L.props || []) { const s = SPR[p.kind]; if (s && s.img) out.push({ x: p.x + 0.5, y: p.y + 0.5, img: s.img, h: s.h, shadow: 0.42, minLight: 0.3 }); }
   for (const c of L.chests) { const s = c.open ? SPR.chestOpen : SPR.chest; out.push({ x: c.x + 0.5, y: c.y + 0.5, img: s.img, h: s.h, shadow: 0.3, minLight: 0.45, bright: 0.15 }); }
@@ -85,8 +104,8 @@ export function gfxEvent(e, g) {
       if (e.ranged) { PFX.light(a.x, a.y, 3, [1.6, 1.2, 0.6], 110); PFX.spawn('muzzle', at(e.enemy).x, at(e.enemy).y, { z: 0.55, n: 6 }); }
       break;
     }
-    case 'enemyHeal': { const p = at(e.ally); PFX.spawn('heal', p.x, p.y, { z: 0.3, n: 16, r: 0.3, zr: 0.4 }); PFX.light(p.x, p.y, 3, [0.4, 1.3, 0.5], 500); break; }
-    case 'summon': { const p = at(e.minion); PFX.spawn('flame', p.x, p.y, { z: 0.2, n: 26, r: 0.5, col: 0xffff3aff }); PFX.light(p.x, p.y, 3.5, [1.3, 0.3, 1.3], 600); break; }
+    case 'enemyHeal': { if (e.enemy) A(e.enemy).atk = 1; const p = at(e.ally); PFX.spawn('heal', p.x, p.y, { z: 0.3, n: 16, r: 0.3, zr: 0.4 }); PFX.light(p.x, p.y, 3, [0.4, 1.3, 0.5], 500); break; }
+    case 'summon': { if (e.enemy) A(e.enemy).atk = 1; const p = at(e.minion); PFX.spawn('flame', p.x, p.y, { z: 0.2, n: 26, r: 0.5, col: 0xffff3aff }); PFX.light(p.x, p.y, 3.5, [1.3, 0.3, 1.3], 600); break; }
     case 'key': case 'weapon': { const fx = cam.x + Math.cos(cam.ang) * 0.8, fy = cam.y + Math.sin(cam.ang) * 0.8; PFX.spawn('gold', fx, fy, { z: 0.3, n: 14 }); break; }
   }
 }

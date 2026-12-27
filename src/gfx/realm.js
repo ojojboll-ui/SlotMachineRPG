@@ -5,7 +5,8 @@
 import { T, isDoorTile } from '../world/maze.js';
 import { buildLightMap, wallLights } from './raycast.js';
 import { realmTextures } from './textures.js';
-import { hex } from './paint.js';
+import { hex, artRng } from './paint.js';
+import { DRESSING } from './sprites.js';
 
 /** Per-realm look. fog = colour at the horizon, fog2 = at the top and bottom of the view. */
 export const LOOK = {
@@ -37,7 +38,20 @@ export function buildRealmGfx(L, realmId, SPR) {
   const nf = (tex.floors || [tex.floor]).length, floorMap = new Uint8Array(L.w * L.h);
   if (L.roomOf && nf > 1) for (let i = 0; i < floorMap.length; i++) { const r = L.roomOf[i]; floorMap[i] = r < 0 ? 0 : ((r * 2654435761) >>> 0) % nf; }
   const stains = { s: 16, data: new Uint8Array(L.w * 16 * L.h * 16), pal: Uint32Array.from(STAIN_PAL, c => hex(c)), w: L.w, h: L.h };
-  return { ms: performance.now() - t0, tex, lm, lmF, lmS, floorMap, stains, look, ambient: look.ambient, fog: look.fog, fog2: look.fog2, fogDist: look.fogDist, rim: look.rim, floorLight: look.floorLight, lantern: LANTERN, lanternR: LANTERN_R };
+  // cosmetic set dressing, placed with an art RNG from the level shape (never the game RNG)
+  const dressing = [], rr = artRng(L.w * 7919 + L.h * 104729 + (L.exit.x << 8) + L.exit.y), kinds = DRESSING[realmId] || [];
+  const busy = new Set(); for (const o of [...L.enemies, ...L.chests, ...L.pickups, ...(L.props || []), ...L.decos]) busy.add(o.y * L.w + o.x);
+  busy.add(L.start.y * L.w + L.start.x);
+  for (const r of L.rooms || []) {
+    const n = 3 + ((rr() * 5) | 0);
+    for (let k = 0; k < n; k++) {
+      const x = r.x0 + ((rr() * (r.x1 - r.x0 + 1)) | 0), y = r.y0 + ((rr() * (r.y1 - r.y0 + 1)) | 0), i = y * L.w + x;
+      if (busy.has(i) || L.tiles[i] !== T.FLOOR) continue;
+      const kind = kinds[(rr() * kinds.length) | 0]; if (!SPR[kind]) continue;
+      dressing.push({ x: x + 0.2 + rr() * 0.6, y: y + 0.2 + rr() * 0.6, img: SPR[kind].img, h: SPR[kind].h, fogK: 1, shadow: 0, flip: rr() < 0.5 });
+    }
+  }
+  return { dressing, ms: performance.now() - t0, tex, lm, lmF, lmS, floorMap, stains, look, ambient: look.ambient, fog: look.fog, fog2: look.fog2, fogDist: look.fogDist, rim: look.rim, floorLight: look.floorLight, lantern: LANTERN, lanternR: LANTERN_R };
 }
 
 /** Stain palette indices for particles.js. */

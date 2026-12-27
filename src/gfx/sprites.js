@@ -220,6 +220,17 @@ function cage() {
   }, { round: 2 });
 }
 
+// ------------------------------------------------------------------------- set dressing (cosmetic, never blocking)
+const tuft = () => bake(24, 16, (c, m) => { for (let i = 0; i < 7; i++) poly(c, [3 + i * 3, 16, 4 + i * 3 + (i % 3 - 1) * 2, 3 + (i % 3) * 3, 6 + i * 3, 16], m('moss', 120 + i)); });
+const shrooms = () => bake(20, 16, (c, m) => { for (const [x, h, r] of [[5, 8, 4], [12, 11, 5], [16, 6, 3]]) { c.fillStyle = m('wax', 120); c.fillRect(x - 1, 16 - h, 2, h); ell(c, x, 16 - h, r, r * 0.6, m.e(x === 12 ? '#9affe8' : '#5ae0c8')); } }, { round: 2 });
+const roots = () => bake(32, 12, (c, m) => { curve(c, [0, 10, 12, 2, 20, 9], m('wood', 120), 3); curve(c, [10, 11, 22, 4, 32, 10], m('wood', 125), 2); });
+const books = () => bake(24, 14, (c, m) => { poly(c, [2, 14, 4, 8, 16, 7, 15, 14], m('velvet', 120)); poly(c, [8, 9, 18, 2, 23, 6, 13, 12], m('robe', 130)); c.fillStyle = m('wax', 135); c.fillRect(10, 8, 6, 1); });
+const vase = () => bake(24, 16, (c, m) => { ell(c, 8, 12, 6, 4, m('porcelain', 120)); poly(c, [12, 14, 22, 10, 23, 14], m('porcelain', 125, -0.1)); poly(c, [14, 9, 18, 6, 20, 9], m('porcelain', 126)); });
+const stubs = () => bake(16, 16, (c, m) => { for (const [x, h] of [[4, 6], [10, 9]]) { c.fillStyle = m('wax', 120); c.fillRect(x - 1, 16 - h, 3, h); ell(c, x, 14 - h, 1.2, 2, m.f('#ffb040')); } });
+const skulls = () => bake(24, 16, (c, m) => { for (const [x, y] of [[6, 12], [16, 12], [11, 6]]) { ell(c, x, y, 5, 4.5, m('bone', 120 + y)); ell(c, x - 2, y, 1.2, 1.2, m('void', 140 + y)); ell(c, x + 2, y, 1.2, 1.2, m('void', 140 + y)); } });
+const rubble = () => bake(24, 12, (c, m) => { for (const [x, y, r] of [[5, 9, 4], [12, 8, 5], [19, 10, 3]]) ell(c, x, y, r, r * 0.7, m('stone', 120 + x)); });
+export const DRESSING = { forest: ['tuft', 'tuft', 'shrooms', 'roots'], mansion: ['books', 'vase', 'stubs'], crypt: ['skulls', 'rubble', 'bones', 'stubs'] };
+
 /** Pick the frame for an enemy's animation state. a: { hurt, atk, die (0..1, 1 = corpse), walking, heal, raise }, t: ms. */
 export function enemyFrame(spr, a, t, phase = 0) {
   const F = spr.frames; if (!F) return spr.img;
@@ -254,6 +265,9 @@ export function buildSprites() {
     statue: { img: statue(), h: 1.15, prop: 1 }, bookcase: { img: bookcase(), h: 1.0, prop: 1 }, pew: { img: pew(), h: 0.45, prop: 1 },
     altar: { img: altar(), h: 0.55, prop: 1, light: [1.0, 0.45, 0.2], lightR: 3.5 }, tombstone: { img: tombstone(), h: 0.6, prop: 1 },
     barrel: { img: barrel(), h: 0.5, prop: 1 }, cage: { img: cage(), h: 0.95, prop: 1 },
+    // cosmetic set dressing (realm.js scatters it with an art RNG)
+    tuft: { img: tuft(), h: 0.14 }, shrooms: { img: shrooms(), h: 0.14 }, roots: { img: roots(), h: 0.09 }, books: { img: books(), h: 0.11 }, vase: { img: vase(), h: 0.12 },
+    stubs: { img: stubs(), h: 0.13 }, skulls: { img: skulls(), h: 0.13 }, rubble: { img: rubble(), h: 0.09 },
   };
   // finish the enemy frames in small slices so start-up stays fast
   const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 8) jobs.shift()(); if (jobs.length) setTimeout(step, 0); };

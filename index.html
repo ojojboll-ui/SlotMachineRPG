@@ -1680,7 +1680,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
         const cx = t.x + (y - 32) * t.lean + Math.sin(y * 0.18 + t.x) * 0.7, ww = t.w + (y > 54 ? (y - 54) * 0.6 : 0), dx = x - cx;
         if (Math.abs(dx) < ww) {
           const u = dx / ww;
-          if (u > 0.8) return hex("#6a80c0");
+          if (u > 0.8) return hex("#4a5890");
           let v2 = 0.5 - u * 0.25 + (n(x * 0.6, y * 2.5) - 0.5) * 0.5;
           if ((y * 3 + (t.x | 0) * 7) % 11 === 0 && Math.abs(u) < 0.7) v2 -= 0.3;
           if (t.mossy && y > 40 && n(x * 1.3, y * 0.7 + 50) > 0.55 && u < 0.2) return rp(MOSS, n(x * 3, y * 3), x, y);
@@ -1768,8 +1768,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     });
   }
   var WOOD_M = H("#2a160e #4a2a18 #7a4a26 #a86a34");
-  var GILT = hex("#d8a040");
-  var GILT_HI = hex("#ffd27a");
+  var GILT = hex("#a87428");
+  var GILT_HI = hex("#d8a040");
   function wallpaperFn(seed, col) {
     const n = fbm(seed, TS, 8, 2);
     const paper = col === 0 ? H("#3a0e1c #5a1628 #82263a #a8404a") : H("#1a1a30 #2a2a48 #3e3e64 #585884"), motif = col === 0 ? H("#6e2236 #8e3046") : H("#3a3a5e #4e4e78");
@@ -1827,12 +1827,12 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     }, null);
   }
   function bookshelfWall() {
-    const r = artRng(17), books = [];
+    const r = artRng(17), books2 = [];
     for (let s = 0; s < 4; s++) {
       let x = 4;
       while (x < 60) {
         const w = 2 + (r() * 3 | 0);
-        books.push([s, x, w, 7 + (r() * 5 | 0), r() * 6 | 0]);
+        books2.push([s, x, w, 7 + (r() * 5 | 0), r() * 6 | 0]);
         x += w;
       }
     }
@@ -1841,7 +1841,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       if (x < 3 || x > 60 || y < 3) return rp(WOOD_M, x < 3 ? 0.7 : 0.4, x, y);
       const s = (y - 3) / 15 | 0, ly = (y - 3) % 15;
       if (ly >= 13 || s > 3) return rp(WOOD_M, ly === 13 ? 0.8 : 0.35, x, y);
-      for (const [bs, bx, bw, bh, hi] of books) if (bs === s && x >= bx && x < bx + bw) {
+      for (const [bs, bx, bw, bh, hi] of books2) if (bs === s && x >= bx && x < bx + bw) {
         if (ly < 13 - bh) return hex("#0c0608");
         if (ly === 13 - bh + 2) return GILT;
         return rp(hues[hi], x === bx ? 0.2 : x === bx + bw - 1 ? 0.9 : 0.55, x, y);
@@ -3596,6 +3596,49 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       c.fillRect(4, 36, 48, 2);
     }, { round: 2 });
   }
+  var tuft = () => bake(24, 16, (c, m) => {
+    for (let i = 0; i < 7; i++) poly(c, [3 + i * 3, 16, 4 + i * 3 + (i % 3 - 1) * 2, 3 + i % 3 * 3, 6 + i * 3, 16], m("moss", 120 + i));
+  });
+  var shrooms = () => bake(20, 16, (c, m) => {
+    for (const [x, h, r] of [[5, 8, 4], [12, 11, 5], [16, 6, 3]]) {
+      c.fillStyle = m("wax", 120);
+      c.fillRect(x - 1, 16 - h, 2, h);
+      ell(c, x, 16 - h, r, r * 0.6, m.e(x === 12 ? "#9affe8" : "#5ae0c8"));
+    }
+  }, { round: 2 });
+  var roots = () => bake(32, 12, (c, m) => {
+    curve(c, [0, 10, 12, 2, 20, 9], m("wood", 120), 3);
+    curve(c, [10, 11, 22, 4, 32, 10], m("wood", 125), 2);
+  });
+  var books = () => bake(24, 14, (c, m) => {
+    poly(c, [2, 14, 4, 8, 16, 7, 15, 14], m("velvet", 120));
+    poly(c, [8, 9, 18, 2, 23, 6, 13, 12], m("robe", 130));
+    c.fillStyle = m("wax", 135);
+    c.fillRect(10, 8, 6, 1);
+  });
+  var vase = () => bake(24, 16, (c, m) => {
+    ell(c, 8, 12, 6, 4, m("porcelain", 120));
+    poly(c, [12, 14, 22, 10, 23, 14], m("porcelain", 125, -0.1));
+    poly(c, [14, 9, 18, 6, 20, 9], m("porcelain", 126));
+  });
+  var stubs = () => bake(16, 16, (c, m) => {
+    for (const [x, h] of [[4, 6], [10, 9]]) {
+      c.fillStyle = m("wax", 120);
+      c.fillRect(x - 1, 16 - h, 3, h);
+      ell(c, x, 14 - h, 1.2, 2, m.f("#ffb040"));
+    }
+  });
+  var skulls = () => bake(24, 16, (c, m) => {
+    for (const [x, y] of [[6, 12], [16, 12], [11, 6]]) {
+      ell(c, x, y, 5, 4.5, m("bone", 120 + y));
+      ell(c, x - 2, y, 1.2, 1.2, m("void", 140 + y));
+      ell(c, x + 2, y, 1.2, 1.2, m("void", 140 + y));
+    }
+  });
+  var rubble = () => bake(24, 12, (c, m) => {
+    for (const [x, y, r] of [[5, 9, 4], [12, 8, 5], [19, 10, 3]]) ell(c, x, y, r, r * 0.7, m("stone", 120 + x));
+  });
+  var DRESSING = { forest: ["tuft", "tuft", "shrooms", "roots"], mansion: ["books", "vase", "stubs"], crypt: ["skulls", "rubble", "bones", "stubs"] };
   function enemyFrame(spr, a, t, phase = 0) {
     const F = spr.frames;
     if (!F) return spr.img;
@@ -3663,7 +3706,16 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       altar: { img: altar(), h: 0.55, prop: 1, light: [1, 0.45, 0.2], lightR: 3.5 },
       tombstone: { img: tombstone(), h: 0.6, prop: 1 },
       barrel: { img: barrel(), h: 0.5, prop: 1 },
-      cage: { img: cage(), h: 0.95, prop: 1 }
+      cage: { img: cage(), h: 0.95, prop: 1 },
+      // cosmetic set dressing (realm.js scatters it with an art RNG)
+      tuft: { img: tuft(), h: 0.14 },
+      shrooms: { img: shrooms(), h: 0.14 },
+      roots: { img: roots(), h: 0.09 },
+      books: { img: books(), h: 0.11 },
+      vase: { img: vase(), h: 0.12 },
+      stubs: { img: stubs(), h: 0.13 },
+      skulls: { img: skulls(), h: 0.13 },
+      rubble: { img: rubble(), h: 0.09 }
     };
     const step2 = () => {
       const t0 = performance.now();
@@ -3714,7 +3766,21 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       floorMap[i] = r < 0 ? 0 : (r * 2654435761 >>> 0) % nf;
     }
     const stains = { s: 16, data: new Uint8Array(L.w * 16 * L.h * 16), pal: Uint32Array.from(STAIN_PAL, (c) => hex(c)), w: L.w, h: L.h };
-    return { ms: performance.now() - t0, tex: tex2, lm, lmF, lmS, floorMap, stains, look, ambient: look.ambient, fog: look.fog, fog2: look.fog2, fogDist: look.fogDist, rim: look.rim, floorLight: look.floorLight, lantern: LANTERN, lanternR: LANTERN_R };
+    const dressing = [], rr = artRng(L.w * 7919 + L.h * 104729 + (L.exit.x << 8) + L.exit.y), kinds = DRESSING[realmId] || [];
+    const busy = /* @__PURE__ */ new Set();
+    for (const o of [...L.enemies, ...L.chests, ...L.pickups, ...L.props || [], ...L.decos]) busy.add(o.y * L.w + o.x);
+    busy.add(L.start.y * L.w + L.start.x);
+    for (const r of L.rooms || []) {
+      const n = 3 + (rr() * 5 | 0);
+      for (let k = 0; k < n; k++) {
+        const x = r.x0 + (rr() * (r.x1 - r.x0 + 1) | 0), y = r.y0 + (rr() * (r.y1 - r.y0 + 1) | 0), i = y * L.w + x;
+        if (busy.has(i) || L.tiles[i] !== T.FLOOR) continue;
+        const kind = kinds[rr() * kinds.length | 0];
+        if (!SPR[kind]) continue;
+        dressing.push({ x: x + 0.2 + rr() * 0.6, y: y + 0.2 + rr() * 0.6, img: SPR[kind].img, h: SPR[kind].h, fogK: 1, shadow: 0, flip: rr() < 0.5 });
+      }
+    }
+    return { dressing, ms: performance.now() - t0, tex: tex2, lm, lmF, lmS, floorMap, stains, look, ambient: look.ambient, fog: look.fog, fog2: look.fog2, fogDist: look.fogDist, rim: look.rim, floorLight: look.floorLight, lantern: LANTERN, lanternR: LANTERN_R };
   }
   var STAIN = { blood: 1, bloodDark: 2, gore: 3, ichorGreen: 4, ichorBlue: 5, ichorAmber: 6, ichorViolet: 7 };
 
@@ -3962,8 +4028,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 
   // src/gfx/hooks.js
   var ICHOR = { drowned: "ichorGreen", mass: "gore", waiter: "ichorGreen", shade: "ichorViolet", widow: "ichorViolet" };
-  function sceneSprites(L, SPR, A2, ENEMIES2, cam, now, targetId) {
-    const out = [];
+  function sceneSprites(L, SPR, A2, ENEMIES2, cam, now, targetId, dressing) {
+    const out = dressing ? dressing.slice() : [];
     for (const d of L.decos) {
       const s = SPR[d.kind];
       if (s && s.img) out.push({ x: d.x + 0.5, y: d.y + 0.5, img: s.img, h: s.h, bright: s.light ? 0.5 : 0, shadow: s.light ? 0 : 0.25 });
@@ -4073,12 +4139,14 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
         break;
       }
       case "enemyHeal": {
+        if (e.enemy) A2(e.enemy).atk = 1;
         const p = at(e.ally);
         PFX.spawn("heal", p.x, p.y, { z: 0.3, n: 16, r: 0.3, zr: 0.4 });
         PFX.light(p.x, p.y, 3, [0.4, 1.3, 0.5], 500);
         break;
       }
       case "summon": {
+        if (e.enemy) A2(e.enemy).atk = 1;
         const p = at(e.minion);
         PFX.spawn("flame", p.x, p.y, { z: 0.2, n: 26, r: 0.5, col: 4294916863 });
         PFX.light(p.x, p.y, 3.5, [1.3, 0.3, 1.3], 600);
@@ -4341,7 +4409,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   }
   function tinted(FPW, img, key2, light) {
     const lum = (light[0] + light[1] + light[2]) / 3;
-    const q = light.map((v) => Math.round(Math.max(0.45, Math.min(1.6, (v + lum) * 0.5 * 0.9)) * 16)), k = key2 + "|" + q.join(",");
+    const q = light.map((v) => Math.round(Math.max(0.45, Math.min(1.6, (v + lum) * 0.5 * 0.8)) * 16)), k = key2 + "|" + q.join(",");
     let c = FPW.cache.get(k);
     if (!c) {
       if (FPW.cache.size > 160) FPW.cache.clear();
@@ -5912,7 +5980,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       drawControls(L);
     }
     function drawView(L) {
-      view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, now, run.target), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
+      view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, now, run.target, RG.dressing), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
       v32.set(view.buf);
       ctx.putImageData(vimg, 0, 0);
       ctx.save();
@@ -5920,7 +5988,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       ctx.rect(0, 0, VW, VH);
       ctx.clip();
       const bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
-      drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y) }, VW, VH, now);
+      drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y, 0.15) }, VW, VH, now);
       const tint = (col, a) => {
         if (a > 0.01) {
           ctx.globalAlpha = a;
