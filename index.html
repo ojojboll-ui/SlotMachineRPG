@@ -287,11 +287,11 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   function evalLines(g) {
     const wins = [];
     for (let i = 0; i < LINES.length; i++) {
-      const ln = LINES[i], sym = g[ln[0]][0], table = PAY10[sym];
-      if (!table) continue;
+      const ln = LINES[i], sym = g[ln[0]][0], table2 = PAY10[sym];
+      if (!table2) continue;
       let n = 1;
       while (n < REELS && (g[ln[n]][n] === sym || g[ln[n]][n] === "eye")) n++;
-      const pay10 = table[n];
+      const pay10 = table2[n];
       if (pay10) wins.push({ line: i, sym, n, pay10 });
     }
     return wins;
@@ -1584,47 +1584,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       return s / 4294967296;
     };
   }
-  function ramp(cols, v, x, y, dither = 1) {
-    const t = Math.max(0, Math.min(0.9999, v + bayer(x, y) * dither / cols.length)) * cols.length;
-    return cols[Math.max(0, Math.min(cols.length - 1, Math.floor(t)))];
-  }
-  function sculpt(w, h, draw2, glow, opt = {}) {
-    const mk = () => {
-      const c2 = document.createElement("canvas");
-      c2.width = w;
-      c2.height = h;
-      return c2;
-    };
-    const c = mk(), ctx = c.getContext("2d");
-    draw2(ctx);
-    const d = ctx.getImageData(0, 0, w, h).data;
-    let gd = null;
-    if (glow) {
-      const g = mk(), gx = g.getContext("2d");
-      glow(gx);
-      gd = gx.getImageData(0, 0, w, h).data;
-    }
-    const out = image(w, h), levels = opt.levels || 12, outline = opt.outline ?? hex("#07040b");
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, j = i * 4;
-      if (gd && gd[j + 3] > 110) {
-        out.data[i] = rgb(gd[j], gd[j + 1], gd[j + 2], 254);
-        continue;
-      }
-      if (d[j + 3] < 128) continue;
-      const q = (v) => Math.max(0, Math.min(255, Math.round(v / 255 * levels + bayer(x, y) * 0.9) * 255 / levels));
-      out.data[i] = rgb(q(d[j]), q(d[j + 1]), q(d[j + 2]), 255);
-    }
-    if (outline) {
-      const src = out.data.slice();
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        if (A(src[i])) continue;
-        if (x > 0 && A(src[i - 1]) || x < w - 1 && A(src[i + 1]) || y > 0 && A(src[i - w]) || y < h - 1 && A(src[i + w])) out.data[i] = outline;
-      }
-    }
-    return out;
-  }
   function toCanvas(img, scale = 1) {
     const c = document.createElement("canvas");
     c.width = img.w;
@@ -1678,16 +1637,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     ctx.lineCap = "round";
     ctx.stroke();
   }
-  function lin(ctx, x0, y0, x1, y1, stops) {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
-    return g;
-  }
-  function rad(ctx, x, y, r, stops) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
-    return g;
-  }
 
   // src/gfx/textures.js
   var TS = 64;
@@ -1696,180 +1645,445 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) t.data[y * TS + x] = fn(x, y);
     return t;
   };
-  var H = (s) => s.map((c) => hex(c));
-  function stoneWall(seed, pal, opt = {}) {
-    const n = fbm(seed, TS, 8, 3), r = artRng(seed), rowH = 16, bricks = [];
-    for (let row = 0; row < 4; row++) {
-      const off = row % 2 ? 16 : 0;
-      for (let k = -1; k < 3; k++) bricks.push({ row, x0: off + k * 32, tone: r() * 0.35 - 0.12, crack: r() < 0.25 });
-    }
-    const mortar = hex("#130c1a");
-    return tex((x, y) => {
-      const row = y / rowH | 0, ly = y % rowH, off = row % 2 ? 16 : 0, lx = ((x - off) % 32 + 32) % 32;
-      const b = bricks.find((q) => q.row === row && (x - q.x0 + 64) % 64 < 32) || bricks[0];
-      if (ly === 0 || lx === 0 || ly === rowH - 1 && (x + y) % 3 === 0) return mortar;
-      let v = 0.45 + b.tone + (n(x, y) - 0.5) * 0.55;
-      if (ly === 1 || lx === 1) v += 0.22;
-      if (ly === rowH - 2 || lx === 31) v -= 0.2;
-      if (b.crack && Math.abs(lx - 10 - ly * 0.7) < 0.7 && ly > 3 && ly < 13) return mortar;
-      let c = ramp(pal, v, x, y);
-      if (opt.moss && n(x * 1.7, y * 0.6 + 40) > 0.62 && ly > 8) c = ramp(H(["#1d2a1e", "#2c3d27", "#3f5230"]), n(x * 3, y * 3), x, y);
-      if (opt.blood && y > 20 && x * 7 % 13 === 0 && n(x * 0.3, 3) > 0.5 && y < 20 + n(x, 9) * 40) c = hex(y % 5 ? "#5c0f16" : "#7a1820");
-      return c;
-    });
+  var H = (s) => s.split(" ").map((c) => hex(c));
+  var EM = (c, a = 254) => (c & 16777215 | a << 24) >>> 0;
+  var rp = (cols, v, x, y, dither = 0.6) => {
+    const t = Math.max(0, Math.min(0.9999, v + bayer(x, y) * dither / cols.length)) * cols.length;
+    return cols[t | 0];
+  };
+  var animate = (fn, light, lightR = 4) => {
+    const frames = [0, 1, 2, 3].map((f) => tex((x, y) => fn(x, y, f)));
+    const t = frames[0];
+    t.frames = frames;
+    t.light = light;
+    t.lightR = lightR;
+    return t;
+  };
+  function flame(x, y, cx, by, f, w = 4, h = 10) {
+    const dy = by - y;
+    if (dy < 0 || dy > h) return 0;
+    const sway = Math.sin(f * 1.7 + dy * 0.5) * (dy / h) * 1.5, half = w * (1 - dy / h) * (0.7 + 0.3 * Math.sin(dy * 0.9 + f * 2.1)) + 0.3;
+    const dx = Math.abs(x - cx - sway);
+    if (dx > half) return 0;
+    const core = dx < half * 0.45 && dy < h * 0.6;
+    return EM(hex(core ? "#fff0c0" : dy > h * 0.6 ? "#ff6a1a" : "#ffb040"), 252);
   }
-  function flagstones(seed, pal) {
-    const n = fbm(seed, TS, 6, 3), r = artRng(seed);
-    const tones = Array.from({ length: 16 }, () => r() * 0.3 - 0.15);
-    return tex((x, y) => {
-      const sx = x / 32 | 0, sy = y / 32 | 0, ox = sy % 2 * 16, lx = (x + ox) % 32, ly = y % 32;
-      if (lx === 0 || ly === 0) return hex("#17121c");
-      let v = 0.5 + tones[(sy * 2 + ((x + ox) / 32 | 0)) % 16] + (n(x, y) - 0.5) * 0.6;
-      if (lx === 1 || ly === 1) v += 0.18;
-      if (lx === 31 || ly === 31) v -= 0.18;
-      return ramp(pal, v, x, y);
-    });
-  }
-  function wallpaper(seed, variant) {
-    const n = fbm(seed, TS, 8, 2);
-    const paper = H(["#2a1430", "#3a1c40", "#4a2650"]), motif = H(["#5a2f5a", "#6c3a66"]), wood = H(["#1e110c", "#2e1a12", "#40261a", "#55331f"]);
-    return tex((x, y) => {
-      if (y >= 42) {
-        if (y === 42 || y === 43) return y === 42 ? hex("#6a4426") : hex("#2a170e");
-        const px = x % 32, py = y - 44;
-        const inPanel = px > 3 && px < 29 && py > 2 && py < 17;
-        let v2 = 0.45 + (n(x * 0.3, y * 2) - 0.5) * 0.5 + (inPanel ? -0.1 : 0.08);
-        if (inPanel && (px === 4 || py === 3)) v2 -= 0.25;
-        if (inPanel && (px === 28 || py === 16)) v2 += 0.25;
-        return ramp(wood, v2, x, y);
-      }
-      if (y < 2) return hex("#1b0e12");
-      if (variant === 1 && x >= 14 && x < 50 && y >= 6 && y < 38) return portrait(x - 14, y - 6, n);
-      if (variant === 2 && x >= 16 && x < 48 && y >= 4 && y < 40) return windowPane(x - 16, y - 4, n);
-      const u = (x + 8) % 16 - 8, v = (y + ((x + 8) / 16 | 0) % 2 * 8) % 16 - 8;
-      const d = Math.abs(u) + Math.abs(v), fleur = Math.abs(u) < 2 && Math.abs(v) < 5 || Math.abs(v + 2) < 1.5 && Math.abs(u) < 4 || d > 6.5 && d < 7.6;
-      if (fleur) return ramp(motif, n(x, y), x, y);
-      return ramp(paper, 0.5 + (n(x, y) - 0.5) * 0.8 - (y < 6 ? 0.25 : 0), x, y);
-    });
-  }
-  function portrait(x, y, n) {
-    const W = 36, Hh = 32;
-    if (x < 3 || y < 3 || x >= W - 3 || y >= Hh - 3) {
-      const e = Math.min(x, y, W - 1 - x, Hh - 1 - y);
-      return ramp(H(["#4a3010", "#8a6020", "#c89a3a", "#e8c060"]), e === 1 ? 0.85 : e === 0 ? 0.2 : 0.5 + (n(x * 2, y * 2) - 0.5), x, y);
-    }
-    const cx = x - W / 2, cy = y - 14;
-    if (cx * cx / 36 + cy * cy / 64 < 1) {
-      if ((Math.abs(cx + 3) < 1.2 || Math.abs(cx - 3) < 1.2) && Math.abs(cy + 1) < 1) return rgb(255, 40, 40, 254);
-      return ramp(H(["#3a2a2a", "#6a5048", "#8a6a5a"]), 0.6 - cy / 20, x, y);
-    }
-    if (y > 22 && Math.abs(cx) < 8 + (y - 22)) return ramp(H(["#120a10", "#22141c"]), n(x, y), x, y);
-    return ramp(H(["#0e0a0c", "#1c1418", "#2a1e1c"]), n(x * 0.5, y * 0.5), x, y);
-  }
-  function windowPane(x, y, n) {
-    const W = 32, Hh = 36;
-    if (x < 2 || x >= W - 2 || y < 2 || y >= Hh - 2 || x === 15 || x === 16 || y === 17) return ramp(H(["#1a0f0c", "#3a2416"]), 0.5, x, y);
-    if (y < 12 && Math.hypot(x - 22, y - 8) < 4.5) return rgb(250, 170, 80, 254);
-    return ramp(H(["#120c22", "#1e1434", "#2c1c44", "#40264e"]), 0.2 + y / Hh * 0.7 + (n(x, y) - 0.5) * 0.3, x, y);
-  }
-  function planks(seed) {
-    const n = fbm(seed, TS, 4, 3), r = artRng(seed), offs = Array.from({ length: 8 }, () => r() * 64 | 0);
-    const pal = H(["#1c100c", "#2c1a12", "#3c2416", "#4e301c", "#5e3c22"]);
-    return tex((x, y) => {
-      const k = y / 8 | 0, ly = y % 8, lx = (x + offs[k]) % 64;
-      if (ly === 0 || lx === 0) return hex("#100806");
-      return ramp(pal, 0.5 + (n(x * 0.25, y * 3) - 0.5) * 0.9 + (ly === 1 ? 0.15 : 0), x, y);
-    });
-  }
-  function plaster(seed) {
-    const n = fbm(seed, TS, 8, 2);
-    return tex((x, y) => y % 32 < 6 ? ramp(H(["#160c0a", "#24140e", "#321c12"]), 0.3 + (n(x, y) - 0.5) + (y % 32 === 0 ? 0.4 : 0), x, y) : ramp(H(["#140e18", "#1c1422", "#241a2a"]), n(x, y), x, y));
-  }
-  function trees(seed, variant) {
+  var BARK = H("#1a1420 #2e2234 #4a3a4a #6e5a5e #8e7a78");
+  var MOSS = H("#16281a #2e5a3a #3e7448");
+  var FAR = H("#0c0a1c #161232 #221c4a");
+  function wood(seed, prop) {
     const n = fbm(seed, TS, 8, 3), r = artRng(seed);
-    const trunks = Array.from({ length: 3 }, (_, i) => ({ x: 8 + i * 22 + r() * 8, w: 5 + r() * 5, lean: (r() - 0.5) * 0.25 }));
-    const bark = H(["#120c14", "#1e1622", "#2c2232", "#3c3044"]), leaf = H(["#0c1014", "#141a1e", "#1c2428", "#262e2c"]);
-    return tex((x, y) => {
+    const trunks = Array.from({ length: prop ? 2 : 3 }, (_, i) => ({ x: (prop ? 10 + i * 44 : 6 + i * 22) + r() * 6, w: 5 + r() * 4, lean: (r() - 0.5) * 0.2, mossy: r() < 0.6 }));
+    const far = Array.from({ length: 4 }, (_, i) => ({ x: i * 16 + r() * 10, w: 2 + r() * 2 }));
+    return (x, y) => {
       for (const t of trunks) {
-        const cx = t.x + (y - 32) * t.lean + Math.sin(y * 0.2 + t.x) * 0.8, dx = x - cx, ww = t.w + (y > 52 ? (y - 52) * 0.5 : 0);
+        const cx = t.x + (y - 32) * t.lean + Math.sin(y * 0.18 + t.x) * 0.7, ww = t.w + (y > 54 ? (y - 54) * 0.6 : 0), dx = x - cx;
         if (Math.abs(dx) < ww) {
-          let v2 = 0.4 + dx / ww * 0.35 + (n(x * 0.5, y * 3) - 0.5) * 0.6;
-          if ((y + (t.x | 0)) % 9 === 0 && Math.abs(dx) < ww - 1) v2 -= 0.3;
-          if (variant === 1 && Math.abs(dx) < 1.6 && y > 28 && y < 36) return rgb(255, 60, 30, 254);
-          return ramp(bark, v2, x, y);
+          const u = dx / ww;
+          if (u > 0.8) return hex("#6a80c0");
+          let v2 = 0.5 - u * 0.25 + (n(x * 0.6, y * 2.5) - 0.5) * 0.5;
+          if ((y * 3 + (t.x | 0) * 7) % 11 === 0 && Math.abs(u) < 0.7) v2 -= 0.3;
+          if (t.mossy && y > 40 && n(x * 1.3, y * 0.7 + 50) > 0.55 && u < 0.2) return rp(MOSS, n(x * 3, y * 3), x, y);
+          return rp(BARK, v2, x, y);
         }
       }
-      const v = n(x, y) * 0.9 + (y < 20 ? 0.15 : 0) - (y > 48 ? 0.2 : 0);
-      if (v < 0.32) return hex("#06070a");
-      if (y > 50 && n(x * 2, y) > 0.55) return ramp(H(["#16201a", "#20301e", "#2c3e24"]), n(x * 3, y * 3), x, y);
-      return ramp(leaf, v, x, y);
+      for (const t of far) if (Math.abs(x - t.x) < t.w && y < 56) return FAR[1];
+      const v = n(x, y);
+      if (y > 50) return v > 0.5 ? rp(H("#16201a #20301e #2c3e24 #3a5030"), n(x * 3, y * 3), x, y) : FAR[0];
+      return v > 0.62 ? FAR[2] : v > 0.4 ? FAR[1] : FAR[0];
+    };
+  }
+  var woodA = wood(11);
+  var woodB = wood(23);
+  function fungusWall() {
+    const b = wood(37, true), n = fbm(5, TS, 8, 2);
+    return tex((x, y) => {
+      for (const [cx, cy, w] of [[30, 26, 7], [36, 34, 5], [28, 42, 6]]) {
+        const dx = x - cx, dy = y - cy;
+        if (dy >= 0 && dy < 3 && Math.abs(dx) < w - dy) return dy === 0 ? EM(hex("#9affe8")) : EM(hex("#5ae0c8"));
+        if (dy === 3 && Math.abs(dx) < w - 3) return hex("#1e4a40");
+      }
+      return b(x, y);
     });
   }
-  function forestFloor(seed) {
-    const n = fbm(seed, TS, 6, 3);
+  function standingStone() {
+    const b = wood(41, true), n = fbm(7, TS, 6, 3);
+    return tex((x, y) => {
+      const cx = 32, half = 13 - Math.max(0, 20 - y) * 0.5;
+      if (y > 8 && Math.abs(x - cx) < half) {
+        const a = Math.atan2(y - 34, x - cx), d = Math.hypot(x - cx, y - 34);
+        if (Math.abs(d - (a + Math.PI) * 1.4) < 0.8 && d < 9) return EM(hex("#ff3a2a"));
+        if (x - cx > half - 1.5) return hex("#8ab0ff");
+        return rp(H("#262a30 #3e4448 #5e6466 #868a88"), 0.5 - (x - cx) / 40 + (n(x, y) - 0.5) * 0.5, x, y);
+      }
+      return b(x, y);
+    });
+  }
+  function lanternWall() {
+    const b = wood(43, true);
+    return animate((x, y, f) => {
+      if (x === 32 && y < 20) return hex("#2a2a36");
+      if (x >= 27 && x <= 37 && y >= 20 && y <= 34) {
+        if (y === 20 || y === 34 || x === 27 || x === 37) return hex("#3a3a46");
+        return flame(x, y, 32, 33, f, 4, 11) || EM(hex(f & 1 ? "#ffb547" : "#ffa030"), 252);
+      }
+      if (y === 19 && x >= 26 && x <= 38) return hex("#4a4a56");
+      return b(x, y);
+    }, [1.1, 0.72, 0.3], 4.5);
+  }
+  function fenceWall() {
+    const b = wood(47, true), n = fbm(9, TS, 4, 2);
+    return tex((x, y) => {
+      const post = x % 16 < 4 && y > 20 - (x % 32 < 16 ? 4 : 0), rail = y > 30 && y < 35 || y > 46 && y < 51;
+      if (post || rail && n(x * 0.5, y) > 0.3) return rp(H("#2a1a14 #4a3022 #6a4a32 #8a6a48"), 0.5 + (x % 16 === 0 ? 0.3 : 0) - (y % 7 === 0 ? 0.2 : 0) + (n(x, y * 2) - 0.5) * 0.4, x, y);
+      return b(x, y);
+    });
+  }
+  function timberJamb() {
+    const b = wood(53);
+    return tex((x, y) => {
+      if (x < 9 || x > 54) return rp(H("#1e120c #3a2416 #5a3a20 #7a5430"), 0.5 + (x === 1 || x === 56 ? 0.35 : 0) - (x === 8 || x === 63 ? 0.3 : 0) + (y * 7 % 13 === 0 ? -0.2 : 0), x, y);
+      if (y < 8) return rp(H("#1e120c #3a2416 #5a3a20 #7a5430"), 0.45 + (y === 1 ? 0.3 : 0), x, y);
+      return b(x, y);
+    });
+  }
+  function forestFloor(seed, kind) {
+    const n = fbm(seed, TS, 6, 3), r = artRng(seed), stones = Array.from({ length: 6 }, () => [r() * 64, r() * 64, 3 + r() * 4]);
+    const dirt = H("#1a1410 #2e241a #4a3a28 #6a5638"), grass = H("#101a16 #1a2e2a #2a4634 #3e6040 #5a7e4a");
     return tex((x, y) => {
       const v = n(x, y);
-      if (n(x * 2 + 30, y * 2) > 0.66) return ramp(H(["#2a2a3c", "#3a3a4e", "#4c4c5e"]), v, x, y);
-      if (v > 0.58) return ramp(H(["#1a2430", "#22303a", "#2c3c40"]), (v - 0.58) * 2.5, x, y);
-      return ramp(H(["#121620", "#181c2a", "#202436"]), v * 1.6, x, y);
+      if (kind === 0) {
+        for (const [sx, sy, sr] of stones) {
+          const d = Math.hypot((x - sx + 96) % 64 - 32, (y - sy + 96) % 64 - 32);
+          if (d < sr) return rp(H("#3a3a4a #4a4a5a #6e6a7a #8a86a0"), 0.7 - d / sr * 0.5 + ((x - sx + 96) % 64 - 32 < 0 ? 0.1 : -0.1), x, y);
+        }
+        return rp(dirt, v * 1.1 - 0.05, x, y);
+      }
+      if (kind === 1) {
+        if (n(x * 3, y * 3) > 0.74) return hex(n(x * 5, y) > 0.5 ? "#4a2a14" : "#6a4a20");
+        return rp(grass, v * 1.2 - 0.15, x, y);
+      }
+      if (n(x * 2, y * 2) > 0.7) return hex("#5a7e4a");
+      return rp(H("#101a1e #1a2e2a #2a4634 #3e6040"), v, x, y);
+    });
+  }
+  var WOOD_M = H("#2a160e #4a2a18 #7a4a26 #a86a34");
+  var GILT = hex("#d8a040");
+  var GILT_HI = hex("#ffd27a");
+  function wallpaperFn(seed, col) {
+    const n = fbm(seed, TS, 8, 2);
+    const paper = col === 0 ? H("#3a0e1c #5a1628 #82263a #a8404a") : H("#1a1a30 #2a2a48 #3e3e64 #585884"), motif = col === 0 ? H("#6e2236 #8e3046") : H("#3a3a5e #4e4e78");
+    return (x, y) => {
+      if (y >= 42) {
+        if (y === 42) return GILT_HI;
+        if (y === 43) return GILT;
+        if (y === 44) return hex("#2a170e");
+        const px = x % 32, py = y - 45, inPanel = px > 3 && px < 29 && py > 2 && py < 17;
+        let v2 = 0.5 + (n(x * 0.3, y * 2) - 0.5) * 0.4 + (inPanel ? -0.1 : 0.08);
+        if (inPanel && (px === 4 || py === 3)) v2 -= 0.3;
+        if (inPanel && (px === 28 || py === 16)) v2 += 0.3;
+        return rp(WOOD_M, v2, x, y);
+      }
+      if (y < 3) return y === 2 ? GILT : hex("#1b0e12");
+      const u = (x + 8) % 16 - 8, v = (y + ((x + 8) / 16 | 0) % 2 * 8) % 16 - 8;
+      const d = Math.abs(u) + Math.abs(v), fleur = Math.abs(u) < 2 && Math.abs(v) < 5 || Math.abs(v + 2) < 1.5 && Math.abs(u) < 4 || d > 6.5 && d < 7.6;
+      if (fleur) return rp(motif, n(x, y), x, y);
+      return rp(paper, 0.55 + (n(x, y) - 0.5) * 0.6 - (y < 8 ? 0.2 : 0), x, y);
+    };
+  }
+  var paperA = wallpaperFn(13, 0);
+  var paperB = wallpaperFn(14, 1);
+  function portraitWall() {
+    const n = fbm(15, TS, 8, 2);
+    return tex((x, y) => {
+      if (x >= 14 && x < 50 && y >= 6 && y < 38) {
+        const px = x - 14, py = y - 6, W = 36, Hh = 32;
+        if (px < 3 || py < 3 || px >= W - 3 || py >= Hh - 3) {
+          const e = Math.min(px, py, W - 1 - px, Hh - 1 - py);
+          return e === 0 ? hex("#6a4410") : e === 1 ? GILT_HI : GILT;
+        }
+        const cx = px - W / 2, cy = py - 14;
+        if (cx * cx / 36 + cy * cy / 64 < 1) {
+          if ((Math.abs(cx + 3) < 1.2 || Math.abs(cx - 3) < 1.2) && Math.abs(cy + 1) < 1) return EM(hex("#ff3030"));
+          return rp(H("#3a2a2a #6a5048 #9a7a68 #c8a890"), 0.65 - cy / 20 - cx / 30, x, y);
+        }
+        if (py > 22 && Math.abs(cx) < 8 + (py - 22)) return rp(H("#120a10 #22141c #3a2030"), n(x, y), x, y);
+        return rp(H("#0e0a0c #1c1418 #2a1e1c"), n(x * 0.5, y * 0.5), x, y);
+      }
+      return paperA(x, y);
+    });
+  }
+  function windowWall() {
+    const n = fbm(16, TS, 8, 2);
+    return animate((x, y, f) => {
+      if (x >= 16 && x < 48 && y >= 4 && y < 40) {
+        const px = x - 16, py = y - 4;
+        if (px < 2 || px >= 30 || py < 2 || py >= 34 || px === 15 || px === 16 || py === 17) return rp(H("#1a0f0c #3a2416 #5a3a20"), px < 2 || py < 2 ? 0.8 : 0.4, x, y);
+        if (py < 13 && Math.hypot(px - 22, py - 8) < 4.5) return EM(hex("#f2e8c8"));
+        if ((px * 5 + py * 2 + f * 9) % 23 === 0 || (px * 3 + py + f * 7) % 31 === 0) return EM(hex("#8a9ac8"), 252);
+        return rp(H("#120c22 #1e1434 #2c1c44 #40264e"), 0.2 + py / 36 * 0.7 + (n(x, y) - 0.5) * 0.3, x, y);
+      }
+      return paperB(x, y);
+    }, null);
+  }
+  function bookshelfWall() {
+    const r = artRng(17), books = [];
+    for (let s = 0; s < 4; s++) {
+      let x = 4;
+      while (x < 60) {
+        const w = 2 + (r() * 3 | 0);
+        books.push([s, x, w, 7 + (r() * 5 | 0), r() * 6 | 0]);
+        x += w;
+      }
+    }
+    const hues = [H("#3a0e1c #82263a #a8404a"), H("#1a2a3a #2e4a6a #4a6a8a"), H("#1a3a1e #2e5a32 #4a7a40"), H("#3a2a0e #7a5a1a #a87a2a"), H("#2a1a3a #4a2e6a #6a4a8a"), H("#2a1a12 #4a2e1e #6a4a32")];
+    return tex((x, y) => {
+      if (x < 3 || x > 60 || y < 3) return rp(WOOD_M, x < 3 ? 0.7 : 0.4, x, y);
+      const s = (y - 3) / 15 | 0, ly = (y - 3) % 15;
+      if (ly >= 13 || s > 3) return rp(WOOD_M, ly === 13 ? 0.8 : 0.35, x, y);
+      for (const [bs, bx, bw, bh, hi] of books) if (bs === s && x >= bx && x < bx + bw) {
+        if (ly < 13 - bh) return hex("#0c0608");
+        if (ly === 13 - bh + 2) return GILT;
+        return rp(hues[hi], x === bx ? 0.2 : x === bx + bw - 1 ? 0.9 : 0.55, x, y);
+      }
+      return hex("#0c0608");
+    });
+  }
+  function sconceWall() {
+    return animate((x, y, f) => {
+      if (x >= 29 && x <= 35 && y >= 22 && y <= 30) return x === 29 || y === 30 ? GILT : GILT_HI;
+      if (x >= 30 && x <= 34 && y >= 14 && y < 22) return rp(H("#b8a684 #e4d8b8 #fff8e0"), (x - 30) / 4, x, y);
+      const fl = flame(x, y, 32, 13, f, 2.5, 8);
+      if (fl) return fl;
+      const d = Math.hypot(x - 32, y - 10);
+      if (d < 12 && x + y & 1 && d > 4) return mixc(paperA(x, y), hex("#ffcf6a"), 0.25 * (1 - d / 12));
+      return paperA(x, y);
+    }, [1, 0.7, 0.32], 4);
+  }
+  function tornWall() {
+    const n = fbm(18, TS, 6, 3);
+    return tex((x, y) => {
+      if (y < 42 && n(x, y) > 0.6) {
+        const by = y % 8, bx = (x + (y / 8 | 0) % 2 * 8) % 16;
+        if (by === 0 || bx === 0) return hex("#1a0c0a");
+        return rp(H("#3a1a14 #5a2a1e #7a3a26"), 0.5 + (by === 1 ? 0.2 : 0), x, y);
+      }
+      if (y < 42 && n(x, y) > 0.57) return hex("#d8c8a8");
+      if (y > 18 && y < 34 && x > 40 && x < 52 && n(x * 2, y * 2) > 0.45) return hex("#5a0a14");
+      return paperA(x, y);
+    });
+  }
+  function woodJamb() {
+    return tex((x, y) => {
+      if (x < 8 || x > 55 || y < 7) {
+        const e = x < 8 ? x : x > 55 ? 63 - x : y;
+        return e === 1 ? GILT_HI : e === 2 ? GILT : rp(WOOD_M, 0.5 + (e === 0 ? -0.3 : 0), x, y);
+      }
+      return paperA(x, y);
+    });
+  }
+  function parquet(seed) {
+    const n = fbm(seed, TS, 4, 3);
+    return tex((x, y) => {
+      const u = (x + y) % 16, v = (x - y + 64) % 16, k = ((x + y) / 16 | 0) + ((x - y + 64) / 16 | 0) & 1;
+      if ((k ? u : v) === 0) return hex("#1a0c06");
+      return rp(H("#2a160c #4a2a18 #6a4024 #8a5a30"), 0.5 + (n(x * 0.5, y * 0.5) - 0.5) * 0.5 + (k ? 0.08 : -0.08), x, y);
+    });
+  }
+  function rug(seed) {
+    const n = fbm(seed, TS, 8, 2);
+    return tex((x, y) => {
+      const e = Math.min(x, 63 - x);
+      if (e < 3) return rp(H("#2a160c #4a2a18 #6a4024"), 0.5, x, y);
+      if (e < 7) return e === 4 || e === 5 ? hex("#c8902a") : hex("#4a0e18");
+      const u = x - 32, v = y % 32 - 16, d = Math.abs(u) * 0.8 + Math.abs(v);
+      if (Math.abs(d - 10) < 1) return hex("#c8902a");
+      return rp(H("#4a0e18 #7a1a26 #a83a30"), 0.5 + (n(x, y) - 0.5) * 0.5 + (d < 10 ? 0.2 : 0), x, y);
+    });
+  }
+  function coffered() {
+    const n = fbm(19, TS, 8, 2);
+    return tex((x, y) => {
+      const px = x % 32, py = y % 32;
+      if (px < 3 || py < 3) return rp(H("#20101a #34202a #4a3038"), px === 1 || py === 1 ? 0.8 : 0.4, x, y);
+      if (px === 3 || py === 3) return hex("#120810");
+      return rp(H("#20101a #2a1620 #34202a"), n(x, y), x, y);
+    });
+  }
+  var STONE_C = H("#161c20 #26323a #3e504e #5e7066 #829282");
+  var BONE_C = H("#5a4c38 #b0a080 #e8dcb8");
+  function bricksFn(seed, opt = {}) {
+    const n = fbm(seed, TS, 8, 3), r = artRng(seed), tones = Array.from({ length: 16 }, () => r() * 0.3 - 0.12), cracks = Array.from({ length: 16 }, () => r() < 0.25);
+    return (x, y) => {
+      const row = y / 16 | 0, ly = y % 16, off = row % 2 ? 16 : 0, lx = ((x - off) % 32 + 32) % 32, bi = row * 4 + ((x - off + 64) / 32 | 0) % 4;
+      if (ly === 0 || lx === 0) return hex("#0c1012");
+      let v = 0.5 + tones[bi] + (n(x, y) - 0.5) * 0.45;
+      if (ly === 1 || lx === 1) v += 0.25;
+      if (ly === 15 || lx === 31) v -= 0.22;
+      if (cracks[bi] && Math.abs(lx - 10 - ly * 0.7) < 0.7 && ly > 3 && ly < 13) return hex("#0c1012");
+      if (opt.verd && n(x * 0.4, y * 0.15 + 20) > 0.6 && (x % 5 === 0 || n(x * 3, y) > 0.6)) return rp(H("#1e4a40 #2e6a5a #4ac0a0"), n(x * 2, y * 2), x, y);
+      return rp(STONE_C, v, x, y);
+    };
+  }
+  var brickA = bricksFn(41);
+  var brickB = bricksFn(43, { verd: true });
+  function ossuary() {
+    const r = artRng(44);
+    return tex((x, y) => {
+      if (x >= 10 && x < 54 && y >= 10 && y < 46) {
+        if (x < 12 || y < 12 || x >= 52 || y >= 44) return rp(STONE_C, x < 12 || y < 12 ? 0.85 : 0.3, x, y);
+        const cx = (x - 12) % 10 - 5, cy = (y - 12) % 11 - 5;
+        if (cx * cx / 16 + cy * cy / 14 < 1) {
+          if ((Math.abs(cx + 2) < 1.2 || Math.abs(cx - 2) < 1.2) && cy > -2 && cy < 1) return hex("#0a0806");
+          return rp(BONE_C, 0.75 - cy / 10 - cx / 14, x, y);
+        }
+        return hex("#07080a");
+      }
+      return brickA(x, y);
+    });
+  }
+  function elderRelief() {
+    return tex((x, y) => {
+      const d = Math.hypot(x - 32, y - 28);
+      if (d < 18) {
+        const a = Math.atan2(y - 28, x - 32);
+        let star = false;
+        for (let i = 0; i < 5; i++) {
+          const a0 = -Math.PI / 2 + i * Math.PI * 4 / 5, a1 = -Math.PI / 2 + (i + 1) * Math.PI * 4 / 5;
+          const x0 = 32 + Math.cos(a0) * 14, y0 = 28 + Math.sin(a0) * 14, x1 = 32 + Math.cos(a1) * 14, y1 = 28 + Math.sin(a1) * 14;
+          const t = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2)));
+          if (Math.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)) < 1.1) star = true;
+        }
+        if (star) return EM(hex("#4ac0a0"));
+        if (d > 16) return rp(STONE_C, a < 0 ? 0.85 : 0.25, x, y);
+        return rp(STONE_C, 0.45, x, y);
+      }
+      return brickA(x, y);
+    });
+  }
+  function torchWall() {
+    return animate((x, y, f) => {
+      if (x >= 30 && x <= 34 && y >= 26 && y <= 40) return rp(H("#2a1a10 #4a3020 #6a4a30"), (x - 30) / 4, x, y);
+      if (x >= 28 && x <= 36 && y >= 23 && y <= 26) return rp(H("#22262e #3e4450 #66707e"), y === 23 ? 0.9 : 0.4, x, y);
+      const fl = flame(x, y, 32, 22, f, 4, 13);
+      if (fl) return fl;
+      const d = Math.hypot(x - 32, y - 18);
+      if (d < 16 && x + y & 1 && d > 5) return mixc(brickA(x, y), hex("#ff7a2a"), 0.3 * (1 - d / 16));
+      return brickA(x, y);
+    }, [1.2, 0.6, 0.22], 4.5);
+  }
+  function grateWall() {
+    return animate((x, y, f) => {
+      if (x >= 14 && x < 50 && y >= 14 && y < 50) {
+        if (x < 16 || y < 16 || x >= 48 || y >= 48) return rp(STONE_C, 0.8, x, y);
+        if ((x - 16) % 6 < 2 || (y - 16) % 8 < 2) return rp(H("#0e1016 #22262e #3e4450 #66707e"), (x - 16) % 6 === 0 ? 0.8 : 0.4, x, y);
+        const dy = (y - 16 + f * 4) % 32;
+        if (x === 30 && dy < 5) return EM(hex("#ff9a3a"));
+        return hex("#050608");
+      }
+      if (x > 20 && x < 44 && y > 50 && (x * 7 + y) % 9 === 0) return hex("#2e6a5a");
+      return brickB(x, y);
+    }, null);
+  }
+  function stoneJamb() {
+    return tex((x, y) => {
+      if (x < 9 || x > 54) {
+        const ly = y % 12, e = x < 9 ? x : 63 - x;
+        if (ly === 0) return hex("#0c1012");
+        return rp(STONE_C, 0.55 + (e === 0 ? -0.3 : e === 1 ? 0.3 : 0) + (ly === 1 ? 0.2 : 0), x, y);
+      }
+      if (y < 8) return rp(STONE_C, y === 1 ? 0.85 : 0.45, x, y);
+      return brickA(x, y);
+    });
+  }
+  function flags(seed, wet) {
+    const n = fbm(seed, TS, 6, 3), r = artRng(seed), tones = Array.from({ length: 16 }, () => r() * 0.3 - 0.15);
+    return tex((x, y) => {
+      const sy = y / 32 | 0, ox = sy % 2 * 16, lx = (x + ox) % 32, ly = y % 32;
+      if (lx === 0 || ly === 0) return wet && (x + y) % 7 === 0 ? hex("#6a8a8a") : hex("#0c1012");
+      let v = 0.5 + tones[(sy * 2 + ((x + ox) / 32 | 0)) % 16] + (n(x, y) - 0.5) * 0.5;
+      if (lx === 1 || ly === 1) v += 0.18;
+      if (lx === 31 || ly === 31) v -= 0.18;
+      if (wet && n(x * 0.7 + 30, y * 0.7) > 0.62) return rp(H("#102224 #1a3236 #2a4a4e"), n(x * 2, y * 2), x, y);
+      return rp(H("#1a2226 #2a3638 #3e4c4c #5a6a66"), v, x, y);
+    });
+  }
+  function boneSoil(seed) {
+    const n = fbm(seed, TS, 6, 3), r = artRng(seed), bones2 = Array.from({ length: 5 }, () => [r() * 64, r() * 64, r() * Math.PI, 4 + r() * 5]);
+    return tex((x, y) => {
+      for (const [bx, by, a, l] of bones2) {
+        const dx = x - bx, dy = y - by, t = dx * Math.cos(a) + dy * Math.sin(a), s = -dx * Math.sin(a) + dy * Math.cos(a);
+        if (Math.abs(t) < l && Math.abs(s) < (Math.abs(t) > l - 1.5 ? 1.5 : 0.8)) return rp(BONE_C, 0.7 - s * 0.2, x, y);
+      }
+      return rp(H("#141618 #1e2424 #2a3232 #3a4440"), n(x, y), x, y);
+    });
+  }
+  function vault() {
+    const n = fbm(33, TS, 6, 2);
+    return tex((x, y) => {
+      const px = x % 32, py = y % 32;
+      if (px < 3 || py < 3) return rp(STONE_C, px === 1 || py === 1 ? 0.6 : 0.3, x, y);
+      return rp(H("#0c1012 #141a1e #1e262a"), n(x, y), x, y);
     });
   }
   function door(seed, kind, base2) {
-    const n = fbm(seed, TS, 4, 3), wood = base2 || H(["#1e120c", "#2e1c12", "#422a18", "#583820"]);
-    const lock = kind === "brass" ? H(["#6a4a10", "#b08020", "#e8c050"]) : kind === "bone" ? H(["#6a6050", "#b0a890", "#e8e0cc"]) : null;
+    const n = fbm(seed, TS, 4, 3), wood2 = base2 || H("#1e120c #3a2416 #5a3a20 #7a5430");
+    const lock = kind === "brass" ? H("#6a4a10 #b08020 #e8c050 #fff0a0") : kind === "bone" ? H("#6a6050 #b0a890 #e8e0cc #ffffff") : null;
     return tex((x, y) => {
       const band = y >= 10 && y < 14 || y >= 50 && y < 54;
       if (x < 2 || x > 61) return hex("#0c0806");
-      if (band) return x % 8 === 4 && (y === 11 || y === 51) ? hex("#9a9aa6") : ramp(H(["#1e1e26", "#33333e", "#4a4a56"]), y % 4 === 1 ? 0.8 : 0.4, x, y);
-      if (lock && x >= 40 && x < 52 && y >= 26 && y < 40) {
+      if (band) return x % 8 === 4 && (y === 11 || y === 51) ? hex("#c8d0e8") : rp(H("#22262e #3e4450 #66707e"), y % 4 === 2 ? 0.9 : 0.4, x, y);
+      if (lock && x >= 38 && x < 54 && y >= 24 && y < 42) {
         const kx = x - 46, ky = y - 31;
         if (kx * kx + ky * ky < 4 || Math.abs(kx) < 1 && ky > 0 && ky < 6) return hex("#050304");
-        if (kind === "bone" && y === 27 && (x === 43 || x === 49)) return hex("#2a2018");
-        return ramp(lock, 0.6 + (x === 40 || y === 26 ? 0.3 : 0) - (x === 51 || y === 39 ? 0.35 : 0), x, y);
+        return EM(rp(lock, 0.55 + (x === 38 || y === 24 ? 0.4 : 0) - (x === 53 || y === 41 ? 0.35 : 0), x, y));
       }
-      if (!lock && (x - 48) * (x - 48) + (y - 32) * (y - 32) < 16 && (x - 48) * (x - 48) + (y - 32) * (y - 32) > 6) return hex("#5a5a66");
+      if (!lock && (x - 48) ** 2 + (y - 32) ** 2 < 16 && (x - 48) ** 2 + (y - 32) ** 2 > 6) return hex("#8a90a0");
       const px = x % 12;
       if (px === 0) return hex("#120a06");
-      return ramp(wood, 0.5 + (n(x * 0.3, y * 2) - 0.5) * 0.9 + (px === 1 ? 0.15 : 0) - (px === 11 ? 0.15 : 0), x, y);
+      return rp(wood2, 0.5 + (n(x * 0.3, y * 2) - 0.5) * 0.8 + (px === 1 ? 0.2 : 0) - (px === 11 ? 0.2 : 0), x, y);
     });
   }
   function gate(seed) {
     const n = fbm(seed, TS, 6, 2);
     return tex((x, y) => {
       const bar = x % 8 < 2 || y < 4 || y >= 30 && y < 33;
-      if (bar) return ramp(H(["#14141c", "#2a2a36", "#44444e"]), (x % 8 === 0 ? 0.8 : 0.3) + (n(x, y) - 0.5) * 0.4, x, y);
+      if (bar) return rp(H("#14141c #2a2a36 #44444e #6a6a78"), (x % 8 === 0 ? 0.85 : 0.35) + (n(x, y) - 0.5) * 0.3, x, y);
       if (y < 10 && x % 8 === 4) return hex("#2a2a36");
       const g = Math.max(0, 1 - Math.abs(y - 44) / 30) * (0.6 + n(x, y) * 0.5);
-      return g > 0.72 ? rgb(110 + g * 90, 16 + g * 20, 14, 254) : ramp(H(["#050306", "#12040a", "#2a080c", "#4a0c10"]), g * 1.3, x, y);
+      return g > 0.72 ? rgb(110 + g * 90, 16 + g * 20, 14, 254) : rp(H("#050306 #12040a #2a080c #4a0c10"), g * 1.3, x, y);
     });
   }
   function stairsDown(seed) {
     const n = fbm(seed, TS, 6, 2);
     return tex((x, y) => {
       const arch = Math.abs(x - 32) < 22 && (y > 16 || Math.hypot(x - 32, y - 16) < 22);
-      if (!arch) return ramp(H(["#2a1430", "#3a1c40", "#4a2650"]), n(x, y), x, y);
-      if (Math.abs(x - 32) > 20 || y <= 16 && Math.hypot(x - 32, y - 16) > 20) return hex("#6a4426");
+      if (!arch) return paperA(x, y);
+      if (Math.abs(x - 32) > 20 || y <= 16 && Math.hypot(x - 32, y - 16) > 20) return GILT;
       const step2 = (y - 20) / 6 | 0;
       if (y > 20 && (y - 20) % 6 === 0) return rgb(200, 60, 30, 254);
-      return ramp(H(["#050306", "#160608", "#2c080a"]), Math.max(0, step2 / 7) + bayer(x, y) * 0.1, x, y);
+      return rp(H("#050306 #160608 #2c080a"), Math.max(0, step2 / 7) + bayer(x, y) * 0.1 + n(x, y) * 0.05, x, y);
     });
   }
   function seal(seed) {
     const n = fbm(seed, TS, 8, 3);
     return tex((x, y) => {
       const d = Math.hypot(x - 31.5, y - 31.5), a = Math.atan2(y - 31.5, x - 31.5);
-      if (d > 30) return ramp(H(["#1a1220", "#2a2034", "#3a2e46"]), n(x, y), x, y);
+      if (d > 30) return brickA(x, y);
       if (d > 24 && d < 26 || d < 10 && d > 8.5) return rgb(230, 40, 40, 254);
       if (d > 13 && d < 21 && Math.abs(Math.sin(a * 5)) < 0.12) return rgb(200, 30, 40, 254);
       if (d < 4 && Math.abs(y - 31.5) < 1.5) return rgb(255, 80, 60, 254);
-      return ramp(H(["#120c16", "#20182a", "#2e243a", "#3c3048"]), 0.4 + (n(x, y) - 0.5) * 0.8 - d / 80, x, y);
+      return rp(STONE_C, 0.45 + (n(x, y) - 0.5) * 0.6 - d / 80, x, y);
     });
   }
   function realmTextures(id) {
     if (id === "forest") {
       return {
-        walls: [trees(11, 0), trees(23, 0), trees(37, 1)],
-        floor: forestFloor(5),
+        walls: [tex(woodA), tex(woodB), fungusWall(), standingStone(), lanternWall(), fenceWall()],
+        props: 4,
+        jamb: timberJamb(),
+        floors: [forestFloor(5, 0), forestFloor(6, 1), forestFloor(7, 2)],
+        floor: null,
         ceil: null,
         door: door(3, null),
         lockBrass: door(4, "brass"),
@@ -1879,133 +2093,226 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     }
     if (id === "mansion") {
       return {
-        walls: [wallpaper(13, 0), wallpaper(13, 0), wallpaper(17, 1), wallpaper(19, 2)],
-        floor: planks(7),
-        ceil: plaster(8),
+        walls: [tex(paperA), tex(paperB), portraitWall(), windowWall(), bookshelfWall(), sconceWall(), tornWall()],
+        props: 5,
+        jamb: woodJamb(),
+        floors: [parquet(7), rug(8), parquet(9)],
+        floor: null,
+        ceil: coffered(),
         door: door(6, null),
         lockBrass: door(7, "brass"),
         lockBone: door(8, "bone"),
         exit: stairsDown(9)
       };
     }
-    const stone = H(["#241a30", "#342842", "#463858", "#5a4a6e", "#6e5e84"]);
     return {
-      walls: [stoneWall(41, stone), stoneWall(43, stone, { moss: true }), stoneWall(47, stone, { blood: true })],
-      floor: flagstones(31, H(["#3e3e34", "#56564a", "#6e6e5c", "#8a8a72"])),
-      ceil: flagstones(33, H(["#120e16", "#1a1420", "#221a2a"])),
-      door: door(9, null, H(["#1a1010", "#2a1814", "#3a2218", "#4c2c1e"])),
+      walls: [tex(brickA), tex(brickB), ossuary(), elderRelief(), torchWall(), grateWall()],
+      props: 4,
+      jamb: stoneJamb(),
+      floors: [flags(31, true), flags(32, false), boneSoil(34)],
+      floor: null,
+      ceil: vault(),
+      door: door(9, null, H("#1a1010 #2a1814 #4a2a1e #6a4030")),
       lockBrass: door(10, "brass"),
       lockBone: door(11, "bone"),
       exit: seal(12)
     };
   }
   function skyPanorama() {
-    const W = 512, Hh = 80, t = image(W, Hh), n = fbm(77, 512, 8, 4), r = artRng(5);
-    const stars = Array.from({ length: 70 }, () => [r() * W | 0, r() * 40 | 0]);
+    const W = 512, Hh = 96, t = image(W, Hh), n = fbm(77, 512, 8, 4), r = artRng(5);
+    const sky = H("#0e0a24 #1b1440 #2e2260 #4a2e72 #7a3a6a");
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
       const v = y / Hh;
-      let c = ramp(H(["#0a0818", "#141030", "#221a46", "#3a2456", "#5a2c50", "#8a3a3a"]), v * v * 1.1 + 0.02, x, y);
-      const cl = n(x, y * 2.2) - (0.62 - v * 0.2);
-      if (cl > 0) c = cl > 0.12 ? ramp(H(["#120c20", "#1c142c"]), cl, x, y) : cl > 0.07 ? hex("#a0482a") : hex("#3a2040");
+      let c = rp(sky, Math.pow(v, 1.6) * 1.05, x, y, 1);
+      const cl = n(x * 0.5, y * 2.4) - (0.58 - v * 0.15);
+      if (cl > 0 && y < Hh - 22) c = cl > 0.08 ? hex("#2e2260") : cl > 0.04 ? hex("#4a3a7a") : y > 0 && n(x * 0.5, (y - 1) * 2.4) - (0.58 - (y - 1) / Hh * 0.15) > 0.04 ? hex("#6a5a9a") : c;
       t.data[y * W + x] = c;
     }
-    for (const [x, y] of stars) if (R(t.data[y * W + x]) < 40) t.data[y * W + x] = rgb(200, 190, 230, 254);
-    const mx = 140, my = 26;
-    for (let y = 0; y < Hh; y++) for (let x = mx - 24; x < mx + 24; x++) {
-      const d = Math.hypot(x - mx, y - my);
-      if (d < 15) {
-        const k = 0.75 + n(x * 4, y * 4) * 0.35 - d / 60;
-        t.data[y * W + x] = rgb(250 * k, 160 * k, 70 * k, 254);
-      } else if (d < 22) t.data[y * W + x] = mixc(t.data[y * W + x], rgb(160, 70, 40), Math.max(0, (22 - d) / 7 * 0.5 + bayer(x, y) * 0.3) > 0.4 ? 0.5 : 0) | 0;
+    for (let i = 0; i < 140; i++) {
+      const x = r() * W | 0, y = r() * 56 | 0, b = r();
+      if (R(t.data[y * W + x]) < 48) t.data[y * W + x] = b < 0.15 ? rgb(255, 250, 230, 254) : b < 0.5 ? rgb(180, 170, 220, 255) : rgb(110, 100, 160, 255);
     }
-    for (let x = 0; x < W; x++) {
-      const hill = Hh - 6 - Math.round(4 + Math.sin(x * 0.05) * 3 + Math.sin(x * 0.13) * 2);
-      let top = hill;
-      if (x > 300 && x < 340) {
-        const k = x - 300;
-        top = Math.min(top, Hh - 18 - (k % 10 < 6 ? 6 : 0) - (k > 14 && k < 22 ? 14 : 0));
+    const mx = 140, my = 26;
+    for (let y = 0; y < 60; y++) for (let x = mx - 30; x < mx + 30; x++) {
+      const d = Math.hypot(x - mx, y - my);
+      if (d < 11) {
+        const cr = n(x * 5, y * 5) > 0.6;
+        t.data[y * W + x] = cr ? rgb(200, 190, 170, 254) : d > 9.5 ? rgb(230, 220, 196, 254) : rgb(242, 232, 200, 254);
+      } else if (d < 15 && x + y & 1) t.data[y * W + x] = hex("#9a8ab8");
+      else if (d < 21 && (x + y) % 3 === 0) t.data[y * W + x] = hex("#4a3a78");
+    }
+    for (const [col, base2, amp, seed] of [[hex("#161232"), 30, 12, 3], [hex("#0c0a1c"), 18, 14, 9]]) {
+      const rr = artRng(seed);
+      const tops = new Float32Array(W);
+      for (let x = 0; x < W; x++) tops[x] = base2;
+      for (let k = 0; k < 40; k++) {
+        const cx = rr() * W, w = 5 + rr() * 9, h = amp * (0.5 + rr());
+        for (let x = Math.floor(cx - w); x < cx + w; x++) {
+          const xx = (x + W) % W, q = 1 - Math.abs(x - cx) / w;
+          tops[xx] = Math.max(tops[xx], base2 + h * q * (0.85 + (x & 1 ? 0.15 : 0)));
+        }
       }
-      for (let y = Math.max(0, top); y < Hh; y++) t.data[y * W + x] = x > 300 && x < 340 && y === Hh - 16 && x % 7 === 3 ? rgb(255, 120, 40, 254) : hex("#07060c");
+      for (let x = 0; x < W; x++) for (let y = Hh - Math.round(tops[x]); y < Hh; y++) if (y >= 0) t.data[y * W + x] = col;
     }
     return t;
   }
 
   // src/gfx/raycast.js
   var FOV_PLANE = 0.66;
+  var LQ = 8;
+  var LMAX = 1.2;
+  var INVQ = 1 / LQ;
+  var smooth = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
   function createView(VW2, VH2) {
-    const buf2 = new Uint32Array(VW2 * VH2), zbuf = new Float32Array(VW2);
+    const buf2 = new Uint32Array(VW2 * VH2), zbuf = new Float32Array(VW2), dbuf = new Float32Array(VW2 * VH2);
     const projH = VW2 / 2 / FOV_PLANE;
-    const V = { VW: VW2, VH: VH2, buf: buf2, zbuf, projH };
+    const skyU = new Int32Array(VW2), uTab = new Int16Array(VW2), vTab = new Int16Array(VH2);
+    const fogRR = new Float32Array(VH2), fogRG = new Float32Array(VH2), fogRB = new Float32Array(VH2);
+    const QR = new Float32Array(16), QG = new Float32Array(16), QB = new Float32Array(16), FL = new Float32Array(16);
+    let lmWork = null;
+    const V = { VW: VW2, VH: VH2, buf: buf2, zbuf, dbuf, projH, ms: 0, horizon: VH2 >> 1 };
     V.render = (s) => {
-      const { L, tex: tex2, cam } = s, W = L.w;
+      const t0 = performance.now();
+      const { L, tex: tex2, cam } = s, W = L.w, Hh = L.h, time = s.time ?? performance.now();
       const dirX = Math.cos(cam.ang), dirY = Math.sin(cam.ang), plX = -dirY * FOV_PLANE, plY = dirX * FOV_PLANE;
       const horizon = (VH2 >> 1) + (cam.bob || 0);
-      const amb = s.ambient, lan = s.lantern, fog = s.fog, fogD = s.fogDist, lm = s.lm, lmS = s.lmS, lmW = W * lmS;
-      const fogR = fog[0], fogG = fog[1], fogB = fog[2];
-      let lr = 0, lg = 0, lb = 0;
-      const light = (wx, wy, d) => {
-        const f = Math.max(0, 1 - d / 5.6), k = f * f * (s.flash ? 1 + s.flash : 1);
-        lr = amb[0] + lan[0] * k;
-        lg = amb[1] + lan[1] * k;
-        lb = amb[2] + lan[2] * k;
-        if (lm) {
-          const ix = Math.max(0, Math.min(lmW - 1, wx * lmS | 0)), iy = Math.max(0, Math.min(L.h * lmS - 1, wy * lmS | 0)), j = (iy * lmW + ix) * 3;
-          lr += lm[j];
-          lg += lm[j + 1];
-          lb += lm[j + 2];
-        }
-      };
-      const px = (c, x, y, ff) => {
-        const a = c >>> 24;
-        let r = c & 255, g = c >>> 8 & 255, b = c >>> 16 & 255;
-        if (a === 254) {
-          const k = 1 - ff * 0.35;
-          return (4278190080 | b * k + fogB * (1 - k) << 16 | g * k + fogG * (1 - k) << 8 | r * k + fogR * (1 - k)) >>> 0;
-        }
-        const d = BAYER[(y & 3) << 2 | x & 3];
-        const qr = Math.floor(lr * 6 + d) / 6, qg = Math.floor(lg * 6 + d) / 6, qb = Math.floor(lb * 6 + d) / 6;
-        r = r * qr;
-        g = g * qg;
-        b = b * qb;
-        r = r + (fogR - r) * ff;
-        g = g + (fogG - g) * ff;
-        b = b + (fogB - b) * ff;
-        return (4278190080 | Math.min(255, b) << 16 | Math.min(255, g) << 8 | Math.min(255, r)) >>> 0;
-      };
+      V.horizon = horizon;
+      const amb = s.ambient, lan = s.lantern, fog = s.fog, fogD = s.fogDist, lmS = s.lmS || 4, lmW = W * lmS, lmH = Hh * lmS;
+      const floorL = s.floorLight ?? 0.12, lanR = s.lanternR ?? 7, lanBoost = 1 + (s.flash || 0);
+      const rim = s.rim || [138, 176, 255], rimK0 = s.rimK ?? 0.55;
+      const flick = 0.85 + 0.1 * Math.sin(time * 71e-4) + 0.05 * Math.sin(time * 0.0133 + 1);
+      V.flicker = flick;
+      const lanK = (d) => (d < 1.2 ? 1 : smooth(lanR, 1.2, d)) * lanBoost;
       const fogAt = (d) => {
         const f = Math.max(0, Math.min(1, (d - 0.8) / fogD));
         return f * (2 - f) * 0.97;
       };
-      const fogQ = (f, x, y) => Math.max(0, Math.min(1, Math.floor(f * 8 + BAYER[(y & 3) << 2 | x & 3]) / 8));
-      const floorT = tex2.floor.data, ceilT = tex2.ceil ? tex2.ceil.data : null, sky = s.sky;
-      const rx0 = dirX - plX, ry0 = dirY - plY, rx1 = dirX + plX, ry1 = dirY + plY;
+      let lm = s.lm;
+      if (lm && (s.lmF || s.dyn && s.dyn.length)) {
+        if (!lmWork || lmWork.length !== lm.length) lmWork = new Float32Array(lm.length);
+        const lf = s.lmF;
+        if (lf) for (let i = 0; i < lm.length; i++) lmWork[i] = lm[i] + lf[i] * flick;
+        else lmWork.set(lm);
+        if (s.dyn) for (const d of s.dyn) {
+          const R2 = d.r, x0 = Math.max(0, (d.x - R2) * lmS | 0), x1 = Math.min(lmW, Math.ceil((d.x + R2) * lmS));
+          const y0 = Math.max(0, (d.y - R2) * lmS | 0), y1 = Math.min(lmH, Math.ceil((d.y + R2) * lmS)), c = d.c, k0 = d.k ?? 1;
+          for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+            const dx = (x + 0.5) / lmS - d.x, dy = (y + 0.5) / lmS - d.y, q = 1 - Math.sqrt(dx * dx + dy * dy) / R2;
+            if (q <= 0) continue;
+            const k = q * q * k0, j = (y * lmW + x) * 3;
+            lmWork[j] += c[0] * k;
+            lmWork[j + 1] += c[1] * k;
+            lmWork[j + 2] += c[2] * k;
+          }
+        }
+        lm = lmWork;
+      }
+      const lmAt = (wx, wy, out) => {
+        if (!lm) {
+          out[0] = out[1] = out[2] = 0;
+          return;
+        }
+        const ix = Math.max(0, Math.min(lmW - 1, wx * lmS | 0)), iy = Math.max(0, Math.min(lmH - 1, wy * lmS | 0)), j = (iy * lmW + ix) * 3;
+        out[0] = lm[j];
+        out[1] = lm[j + 1];
+        out[2] = lm[j + 2];
+      };
+      const tmp = [0, 0, 0];
+      V.lightAt = (wx, wy, lanK0 = 0.35) => {
+        const o = [0, 0, 0];
+        lmAt(wx, wy, o);
+        return [amb[0] + lan[0] * lanK0 + o[0], amb[1] + lan[1] * lanK0 + o[1], amb[2] + lan[2] * lanK0 + o[2]];
+      };
+      const f2 = s.fog2 || [fog[0] * 0.55, fog[1] * 0.55, fog[2] * 0.55];
       for (let y = 0; y < VH2; y++) {
-        const below = y > horizon, p = below ? y - horizon : horizon - y;
+        const k = Math.min(1, Math.abs(y - horizon) / (VH2 * 0.5)), kk = k * k;
+        fogRR[y] = fog[0] + (f2[0] - fog[0]) * kk;
+        fogRG[y] = fog[1] + (f2[1] - fog[1]) * kk;
+        fogRB[y] = fog[2] + (f2[2] - fog[2]) * kk;
+      }
+      dbuf.fill(1e9);
+      const floors = (tex2.floors || [tex2.floor]).map((t) => t.data), fmap = s.floorMap, ceilT = tex2.ceil ? tex2.ceil.data : null, sky = s.sky;
+      const st = s.stains, stD = st ? st.data : null, stS = st ? st.s : 0, stW = W * stS, stP = st ? st.pal : null;
+      const rx0 = dirX - plX, ry0 = dirY - plY, rx1 = dirX + plX, ry1 = dirY + plY;
+      if (!ceilT && sky) {
+        const sw = sky.w, k2 = sw * 2 / (Math.PI * 2);
+        for (let x = 0; x < VW2; x++) {
+          let u = Math.floor((cam.ang + Math.atan((2 * x / VW2 - 1) * FOV_PLANE)) * k2) % sw;
+          if (u < 0) u += sw;
+          skyU[x] = u;
+        }
+      }
+      const flv = [0, 0, 0, 0];
+      for (let y = 0; y < VH2; y++) {
+        const below = y > horizon, p = below ? y - horizon : horizon - y, row = y * VW2;
+        const fr = fogRR[y], fg = fogRG[y], fb = fogRB[y];
         if (p < 0.5) {
-          for (let x = 0; x < VW2; x++) buf2[y * VW2 + x] = (4278190080 | fogB << 16 | fogG << 8 | fogR) >>> 0;
+          const c = (4278190080 | fb << 16 | fg << 8 | fr) >>> 0;
+          for (let x = 0; x < VW2; x++) buf2[row + x] = c;
           continue;
         }
         const rowD = projH * 0.5 / p;
         if (!below && !ceilT) {
-          const sv = Math.max(0, Math.min(sky.h - 1, sky.h - 1 - Math.floor((horizon - y) * sky.h / (horizon + 1))));
-          for (let x = 0; x < VW2; x++) {
-            const a = cam.ang + Math.atan((2 * x / VW2 - 1) * FOV_PLANE);
-            let u = Math.floor(a / (Math.PI * 2) * sky.w * 2) % sky.w;
-            if (u < 0) u += sky.w;
-            const c = sky.data[sv * sky.w + u];
-            buf2[y * VW2 + x] = (c | 4278190080) >>> 0;
-          }
+          const sv = Math.max(0, Math.min(sky.h - 1, sky.h - 1 - Math.floor((horizon - y) * sky.h / (horizon + 1)))), so = sv * sky.w, sd = sky.data;
+          for (let x = 0; x < VW2; x++) buf2[row + x] = (sd[so + skyU[x]] | 4278190080) >>> 0;
           continue;
         }
-        const ff = fogAt(rowD), T2 = below ? floorT : ceilT;
+        const ff = fogAt(rowD), lk = lanK(rowD);
+        const br = amb[0] + lan[0] * lk, bg = amb[1] + lan[1] * lk, bb = amb[2] + lan[2] * lk;
+        const by = (y & 3) << 2;
+        for (let i = 0; i < 4; i++) {
+          let q = Math.floor(ff * 8 + BAYER[by | i]);
+          flv[i] = (q < 0 ? 0 : q > 8 ? 8 : q) * 0.125;
+        }
         let fx = cam.x + rowD * rx0, fy = cam.y + rowD * ry0;
         const sx = rowD * (rx1 - rx0) / VW2, sy = rowD * (ry1 - ry0) / VW2;
+        const fogC = (4278190080 | fb << 16 | fg << 8 | fr) >>> 0;
         for (let x = 0; x < VW2; x++, fx += sx, fy += sy) {
-          const tx = (fx - Math.floor(fx)) * TS | 0, ty = (fy - Math.floor(fy)) * TS | 0;
-          light(fx, fy, rowD);
-          buf2[y * VW2 + x] = px(T2[ty * TS + tx], x, y, fogQ(ff, x, y));
+          if (fx < 0 || fy < 0 || fx >= W || fy >= Hh) {
+            buf2[row + x] = fogC;
+            continue;
+          }
+          const ix = fx | 0, iy = fy | 0;
+          const tx = (fx - ix) * TS | 0, ty = (fy - iy) * TS | 0;
+          let c = below ? floors[fmap ? fmap[iy * W + ix] : 0][ty * TS + tx] : ceilT[ty * TS + tx];
+          if (below && stD) {
+            const sv = stD[(fy * stS | 0) * stW + (fx * stS | 0)];
+            if (sv) {
+              const sc = stP[sv];
+              c = ((c >>> 16 & 255) * (sc >>> 16 & 255) >> 8 << 16 | (c >>> 8 & 255) * (sc >>> 8 & 255) >> 8 << 8 | (c & 255) * (sc & 255) >> 8 | c & 4278190080) >>> 0;
+            }
+          }
+          let lr = br, lg = bg, lb = bb;
+          if (lm) {
+            const j = ((fy * lmS | 0) * lmW + (fx * lmS | 0)) * 3;
+            lr += lm[j];
+            lg += lm[j + 1];
+            lb += lm[j + 2];
+          }
+          if (lr < floorL) lr = floorL;
+          if (lg < floorL) lg = floorL;
+          if (lb < floorL) lb = floorL;
+          if (lr > LMAX) lr = LMAX;
+          if (lg > LMAX) lg = LMAX;
+          if (lb > LMAX) lb = LMAX;
+          const d = BAYER[by | x & 3], f = flv[x & 3];
+          let r = c & 255, g = c >>> 8 & 255, b = c >>> 16 & 255;
+          if (c >>> 24 !== 254) {
+            r *= (lr * LQ + d | 0) * INVQ;
+            g *= (lg * LQ + d | 0) * INVQ;
+            b *= (lb * LQ + d | 0) * INVQ;
+          }
+          r += (fr - r) * f;
+          g += (fg - g) * f;
+          b += (fb - b) * f;
+          buf2[row + x] = (4278190080 | (b > 255 ? 255 : b) << 16 | (g > 255 ? 255 : g) << 8 | (r > 255 ? 255 : r)) >>> 0;
         }
       }
+      const tiles = L.tiles, frameI = (time / 120 | 0) & 3;
+      const qa = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], fa = [0, 0, 0, 0];
       for (let x = 0; x < VW2; x++) {
         const camX = 2 * x / VW2 - 1, rdx = dirX + plX * camX, rdy = dirY + plY * camX;
         let mx = Math.floor(cam.x), my = Math.floor(cam.y);
@@ -2022,23 +2329,30 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
             my += sty;
             side = 1;
           }
-          if (mx < 0 || my < 0 || mx >= L.w || my >= L.h) {
+          if (mx < 0 || my < 0 || mx >= W || my >= Hh) {
             dist = side ? sdy - ddy : sdx - ddx;
             texImg = tex2.walls[0];
             hit = true;
             break;
           }
-          const t = L.tiles[my * W + mx];
+          const t = tiles[my * W + mx];
           if (t === T.WALL || t === T.EXIT) {
             dist = side === 0 ? sdx - ddx : sdy - ddy;
             const wx = side === 0 ? cam.y + dist * rdy : cam.x + dist * rdx;
             u = wx - Math.floor(wx);
             if (side === 0 && rdx < 0 || side === 1 && rdy > 0) u = 1 - u;
-            texImg = t === T.EXIT ? tex2.exit : tex2.walls[wallVariant(mx, my, tex2.walls.length)];
+            if (t === T.EXIT) texImg = tex2.exit;
+            else {
+              const nx = side === 0 ? mx - stx : mx, ny = side === 1 ? my - sty : my;
+              const front = tiles[ny * W + nx];
+              const ta = side === 0 ? tiles[(my - 1) * W + mx] : tiles[my * W + mx - 1], tb = side === 0 ? tiles[(my + 1) * W + mx] : tiles[my * W + mx + 1];
+              if (tex2.jamb && (isDoorTile(front) || isDoorTile(ta) || isDoorTile(tb))) texImg = tex2.jamb;
+              else texImg = tex2.walls[wallVariant(mx, my, side * 2 + (side === 0 ? stx > 0 ? 0 : 1 : sty > 0 ? 0 : 1), tex2.walls.length, tex2.props || 0)];
+            }
             hit = true;
           } else if (isDoorTile(t)) {
             const open = Math.min(1, s.doorAnim(my * W + mx));
-            const ns2 = L.tiles[my * W + mx - 1] === T.WALL && L.tiles[my * W + mx + 1] === T.WALL;
+            const ns2 = tiles[my * W + mx - 1] === T.WALL && tiles[my * W + mx + 1] === T.WALL;
             let tt, hu;
             if (ns2) {
               tt = (my + 0.5 - cam.y) / rdy;
@@ -2057,85 +2371,209 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
           }
         }
         if (!texImg) texImg = tex2.walls[0];
+        if (texImg.frames) texImg = texImg.frames[frameI];
         dist = Math.max(0.05, dist);
         zbuf[x] = dist;
         const lineH = projH / dist, top = horizon - lineH / 2;
         const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(VH2, Math.ceil(top + lineH));
         const tx = Math.min(TS - 1, u * TS | 0), data = texImg.data;
-        const hx = cam.x + rdx * (dist - 0.02), hy = cam.y + rdy * (dist - 0.02);
-        light(hx, hy, dist);
-        if (side === 1) {
-          lr *= 0.78;
-          lg *= 0.78;
-          lb *= 0.8;
+        lmAt(cam.x + rdx * (dist - 0.02), cam.y + rdy * (dist - 0.02), tmp);
+        const lk = lanK(dist), sk = side === 1 ? 0.8 : 1;
+        let lr = (amb[0] + lan[0] * lk + tmp[0]) * sk, lg = (amb[1] + lan[1] * lk + tmp[1]) * sk, lb = (amb[2] + lan[2] * lk + tmp[2]) * sk;
+        if (lr < floorL) lr = floorL;
+        if (lg < floorL) lg = floorL;
+        if (lb < floorL) lb = floorL;
+        if (lr > LMAX) lr = LMAX;
+        if (lg > LMAX) lg = LMAX;
+        if (lb > LMAX) lb = LMAX;
+        const ff = fogAt(dist), bx = x & 3;
+        for (let i = 0; i < 4; i++) {
+          const d = BAYER[i << 2 | bx];
+          qa[i * 3] = (lr * LQ + d | 0) * INVQ;
+          qa[i * 3 + 1] = (lg * LQ + d | 0) * INVQ;
+          qa[i * 3 + 2] = (lb * LQ + d | 0) * INVQ;
+          let q = Math.floor(ff * 8 + d);
+          fa[i] = (q < 0 ? 0 : q > 8 ? 8 : q) * 0.125;
         }
-        const ff = fogAt(dist);
-        for (let y = y0; y < y1; y++) {
-          const ty = Math.min(TS - 1, (y - top) / lineH * TS | 0);
-          buf2[y * VW2 + x] = px(data[ty * TS + tx], x, y, fogQ(ff, x, y));
+        const ek = 1 - ff * 0.35;
+        let tv = (y0 - top) / lineH * TS;
+        const dv = TS / lineH;
+        for (let y = y0; y < y1; y++, tv += dv) {
+          const c = data[(tv < TS - 1 ? tv | 0 : TS - 1) * TS + tx], a = c >>> 24, i = y & 3;
+          let r = c & 255, g = c >>> 8 & 255, b = c >>> 16 & 255, f = fa[i];
+          if (a === 254 || a === 252) {
+            const k = a === 252 ? flick : 1;
+            r *= k;
+            g *= k;
+            b *= k;
+            f = 1 - ek;
+          } else {
+            r *= qa[i * 3];
+            g *= qa[i * 3 + 1];
+            b *= qa[i * 3 + 2];
+          }
+          r += (fogRR[y] - r) * f;
+          g += (fogRG[y] - g) * f;
+          b += (fogRB[y] - b) * f;
+          buf2[y * VW2 + x] = (4278190080 | (b > 255 ? 255 : b) << 16 | (g > 255 ? 255 : g) << 8 | (r > 255 ? 255 : r)) >>> 0;
         }
       }
       const inv = 1 / (plX * dirY - dirX * plY);
-      const list = s.sprites.map((sp) => {
-        const rx = sp.x - cam.x, ry = sp.y - cam.y;
-        return { sp, tx: inv * (dirY * rx - dirX * ry), ty: inv * (-plY * rx + plX * ry) };
-      }).filter((o) => o.ty > 0.12).sort((a, b) => b.ty - a.ty);
-      for (const { sp, tx, ty } of list) {
-        const img = sp.img, hPx = projH * sp.h / ty, wPx = hPx * img.w / img.h;
-        const cx = VW2 / 2 * (1 + tx / ty) + (sp.dx || 0) * projH / ty;
-        const bottom = horizon + projH * 0.5 / ty - (sp.lift || 0) * projH / ty, top = bottom - hPx;
-        const xs = Math.max(0, Math.floor(cx - wPx / 2)), xe = Math.min(VW2, Math.ceil(cx + wPx / 2));
-        const ys = Math.max(0, Math.floor(top)), ye = Math.min(VH2, Math.ceil(bottom));
-        light(sp.x, sp.y, ty);
-        if (sp.bright) {
-          lr += sp.bright;
-          lg += sp.bright;
-          lb += sp.bright;
-        }
-        const ff = fogAt(ty) * (sp.fogK ?? 1), alpha = sp.alpha ?? 1, tint = sp.tint;
-        for (let x = xs; x < xe; x++) {
-          if (ty >= zbuf[x]) continue;
-          let u = Math.floor((x - (cx - wPx / 2)) / wPx * img.w);
-          if (sp.flip) u = img.w - 1 - u;
-          if (u < 0 || u >= img.w) continue;
-          for (let y = ys; y < ye; y++) {
-            const v = Math.floor((y - top) / hPx * img.h);
-            if (v < 0 || v >= img.h) continue;
-            let c = img.data[v * img.w + u];
-            if (!A(c)) continue;
-            if (alpha < 1 && alpha * 1 < BAYER[(y & 3) << 2 | x & 3] + 0.5) continue;
-            if (tint) c = tint(c);
-            buf2[y * VW2 + x] = px(c, x, y, fogQ(ff, x, y));
+      const list = [];
+      for (const sp of s.sprites) {
+        if (!sp.img) continue;
+        const rx = sp.x - cam.x, ry = sp.y - cam.y, ty = inv * (-plY * rx + plX * ry);
+        if (ty > 0.12) list.push({ sp, tx: inv * (dirY * rx - dirX * ry), ty });
+      }
+      list.sort((a, b) => b.ty - a.ty);
+      if (s.shadows !== false) {
+        for (const o of list) if (o.sp.shadow !== 0 && !(o.sp.lift > 0.2)) shadow(o.sp, o.ty, o.tx);
+      }
+      for (const { sp, tx, ty } of list) drawSprite(sp, tx, ty);
+      if (s.particles) s.particles.render(V, { cam, dirX, dirY, plX, plY, inv, horizon, fogAt, fogRR, fogRG, fogRB, time });
+      V.ms = performance.now() - t0;
+      return V;
+      function shadow(sp, ty, tx) {
+        const R2 = (sp.shadow || 0.3) * (sp.h > 1 ? 1.4 : 1);
+        const near = ty - R2, far = ty + R2;
+        if (near < 0.2) return;
+        const yA = Math.max(0, Math.floor(horizon + projH * 0.5 / far)), yB = Math.min(VH2 - 1, Math.ceil(horizon + projH * 0.5 / near));
+        const cx = VW2 / 2 * (1 + tx / ty), hw = projH * R2 / ty * 1.1;
+        const xA = Math.max(0, Math.floor(cx - hw)), xB = Math.min(VW2 - 1, Math.ceil(cx + hw));
+        for (let y = yA; y <= yB; y++) {
+          const p = y - horizon;
+          if (p < 0.5) continue;
+          const rowD = projH * 0.5 / p;
+          for (let x = xA; x <= xB; x++) {
+            if (rowD >= zbuf[x]) continue;
+            const camX = 2 * x / VW2 - 1, wx = cam.x + rowD * (dirX + plX * camX) - sp.x, wy = cam.y + rowD * (dirY + plY * camX) - sp.y;
+            const q = (wx * wx + wy * wy) / (R2 * R2);
+            if (q >= 1 || q > 0.55 && x + y & 1) continue;
+            const i = y * VW2 + x, c = buf2[i];
+            buf2[i] = (4278190080 | (c >>> 16 & 255) * 0.5 << 16 | (c >>> 8 & 255) * 0.5 << 8 | (c & 255) * 0.5) >>> 0;
           }
         }
       }
-      return V;
+      function drawSprite(sp, tx, ty) {
+        const img = sp.img, iw = img.w, ih = img.h, idata = img.data;
+        const hPx = projH * sp.h / ty, wPx = hPx * iw / ih;
+        const cx = VW2 / 2 * (1 + tx / ty) + (sp.dx || 0) * projH / ty;
+        const bottom = horizon + projH * 0.5 / ty - (sp.lift || 0) * projH / ty, top = bottom - hPx, left = cx - wPx / 2;
+        const xs = Math.max(0, Math.floor(left)), xe = Math.min(VW2, Math.ceil(cx + wPx / 2));
+        const ys = Math.max(0, Math.floor(top)), ye = Math.min(VH2, Math.ceil(bottom));
+        if (xs >= xe || ys >= ye) return;
+        for (let x = xs; x < xe; x++) {
+          let u = (x + 0.5 - left) / wPx * iw | 0;
+          if (u >= iw) u = iw - 1;
+          if (u < 0) u = 0;
+          uTab[x] = sp.flip ? iw - 1 - u : u;
+        }
+        for (let y = ys; y < ye; y++) {
+          let v = (y + 0.5 - top) / hPx * ih | 0;
+          if (v >= ih) v = ih - 1;
+          if (v < 0) v = 0;
+          vTab[y] = v;
+        }
+        lmAt(sp.x, sp.y, tmp);
+        const lk = lanK(ty), br = sp.bright || 0, ml = sp.minLight ?? 0.3;
+        let lr = amb[0] + lan[0] * lk + tmp[0] + br, lg = amb[1] + lan[1] * lk + tmp[1] + br, lb = amb[2] + lan[2] * lk + tmp[2] + br;
+        if (lr < ml) lr = ml;
+        if (lg < ml) lg = ml;
+        if (lb < ml) lb = ml;
+        const sm = sp.maxLight ?? 1.15;
+        if (lr > sm) lr = sm;
+        if (lg > sm) lg = sm;
+        if (lb > sm) lb = sm;
+        const ff = fogAt(ty) * (sp.fogK ?? 1);
+        for (let i = 0; i < 16; i++) {
+          const d = BAYER[i];
+          QR[i] = (lr * LQ + d | 0) * INVQ;
+          QG[i] = (lg * LQ + d | 0) * INVQ;
+          QB[i] = (lb * LQ + d | 0) * INVQ;
+          let q = Math.floor(ff * 8 + d);
+          FL[i] = (q < 0 ? 0 : q > 8 ? 8 : q) * 0.125;
+        }
+        const rk = sp.rimK ?? rimK0, rr = rim[0] * rk, rg = rim[1] * rk, rb = rim[2] * rk, ek = 1 - ff * 0.35;
+        const alpha = sp.alpha ?? 1, white = sp.flash || 0, tc = sp.tintC, tk = tc ? sp.tintK ?? 0.5 : 0, tfn = sp.tint;
+        for (let x = xs; x < xe; x++) {
+          if (ty >= zbuf[x]) continue;
+          const u = uTab[x], bx = x & 3;
+          for (let y = ys; y < ye; y++) {
+            let c = idata[vTab[y] * iw + u];
+            const a = c >>> 24;
+            if (a < 251) continue;
+            const bi = (y & 3) << 2 | bx;
+            if (alpha < 1 && alpha < BAYER[bi] + 0.5) continue;
+            if (a === 251 && x + y & 1) continue;
+            const di = y * VW2 + x;
+            if (tfn) c = tfn(c);
+            let r = c & 255, g = c >>> 8 & 255, b = c >>> 16 & 255, f;
+            if (a === 254 || a === 252) {
+              if (a === 252) {
+                r *= flick;
+                g *= flick;
+                b *= flick;
+              }
+              f = 1 - ek;
+            } else {
+              r *= QR[bi];
+              g *= QG[bi];
+              b *= QB[bi];
+              f = FL[bi];
+              if (a === 253) {
+                if (r < rr) r = rr;
+                if (g < rg) g = rg;
+                if (b < rb) b = rb;
+              }
+            }
+            if (tk) {
+              r += (tc[0] - r) * tk;
+              g += (tc[1] - g) * tk;
+              b += (tc[2] - b) * tk;
+            }
+            if (white) {
+              r += (255 - r) * white;
+              g += (250 - g) * white;
+              b += (240 - b) * white;
+            }
+            r += (fogRR[y] - r) * f;
+            g += (fogRG[y] - g) * f;
+            b += (fogRB[y] - b) * f;
+            buf2[di] = (4278190080 | (b > 255 ? 255 : b) << 16 | (g > 255 ? 255 : g) << 8 | (r > 255 ? 255 : r)) >>> 0;
+            dbuf[di] = ty;
+          }
+        }
+      }
     };
     return V;
   }
-  var wallVariant = (x, y, n) => {
-    let h = x * 374761393 + y * 668265263 >>> 0;
+  var wallVariant = (x, y, face, n, props = 0) => {
+    let h = x * 374761393 + y * 668265263 + face * 2246822519 >>> 0;
     h = (h ^ h >>> 13) * 1274126177 >>> 0;
-    const r = h % 100;
-    return n <= 1 ? 0 : r < 70 ? 0 : 1 + r % (n - 1);
+    h ^= h >>> 16;
+    const r = h % 100, base2 = n - props;
+    if (props && r < 26 && (x * 3 + y * 5 + (face >> 1)) % 3 === 0) return base2 + (h >>> 8) % props;
+    if (base2 <= 1) return 0;
+    return r < 62 ? 0 : 1 + (h >>> 12) % (base2 - 1);
   };
   function buildLightMap(L, sources, opaque2, lmS = 4) {
-    const W = L.w * lmS, H2 = L.h * lmS, lm = new Float32Array(W * H2 * 3);
+    const W = L.w * lmS, H3 = L.h * lmS, lm = new Float32Array(W * H3 * 3);
+    let lmF = null;
     for (const s of sources) {
-      const R2 = s.r || 3.5;
-      for (let y = Math.max(0, Math.floor((s.y - R2) * lmS)); y < Math.min(H2, Math.ceil((s.y + R2) * lmS)); y++) {
+      const R2 = s.r || 3.5, dst = s.flicker ? lmF || (lmF = new Float32Array(W * H3 * 3)) : lm;
+      for (let y = Math.max(0, Math.floor((s.y - R2) * lmS)); y < Math.min(H3, Math.ceil((s.y + R2) * lmS)); y++) {
         for (let x = Math.max(0, Math.floor((s.x - R2) * lmS)); x < Math.min(W, Math.ceil((s.x + R2) * lmS)); x++) {
           const wx = (x + 0.5) / lmS, wy = (y + 0.5) / lmS, d = Math.hypot(wx - s.x, wy - s.y);
           if (d >= R2) continue;
           if (!clear(s.x, s.y, wx, wy, opaque2, s.tile)) continue;
           const k = (1 - d / R2) ** 2 * (s.k || 1), j = (y * W + x) * 3;
-          lm[j] += s.c[0] * k;
-          lm[j + 1] += s.c[1] * k;
-          lm[j + 2] += s.c[2] * k;
+          dst[j] += s.c[0] * k;
+          dst[j + 1] += s.c[1] * k;
+          dst[j + 2] += s.c[2] * k;
         }
       }
     }
-    return { lm, lmS };
+    return { lm, lmF, lmS };
   }
   function clear(ax, ay, bx, by, opaque2, srcTile) {
     const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
@@ -2146,392 +2584,1061 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     }
     return true;
   }
+  function wallLights(L, tex2) {
+    const out = [], W = L.w, n = tex2.walls.length, props = tex2.props || 0;
+    const faces = [[1, 0, 0, 0], [-1, 0, 0, 1], [0, 1, 1, 0], [0, -1, 1, 1]];
+    for (let y = 1; y < L.h - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const t = L.tiles[y * W + x];
+      if (t === T.WALL || t === T.EXIT || isDoorTile(t)) continue;
+      for (const [dx, dy, side, dir] of faces) {
+        const mx = x + dx, my = y + dy;
+        if (L.tiles[my * W + mx] !== T.WALL) continue;
+        const ta = side === 0 ? L.tiles[(my - 1) * W + mx] : L.tiles[my * W + mx - 1], tb = side === 0 ? L.tiles[(my + 1) * W + mx] : L.tiles[my * W + mx + 1];
+        if (tex2.jamb && (isDoorTile(ta) || isDoorTile(tb))) continue;
+        const img = tex2.walls[wallVariant(mx, my, side * 2 + dir, n, props)];
+        if (img.light) out.push({ x: x + 0.5 + dx * 0.4, y: y + 0.5 + dy * 0.4, c: img.light, r: img.lightR || 4, flicker: true });
+      }
+    }
+    return out;
+  }
+
+  // src/gfx/bake.js
+  var H2 = (a) => a.map((c) => hex(c));
+  var MATS = {
+    skin: { ramp: H2(["#141a16", "#26332a", "#3e5240", "#5e7a58", "#8aa278", "#bccb98"]) },
+    bone: { ramp: H2(["#2a2018", "#5a4c38", "#9a8a68", "#cfc29c", "#f2ead0"]), spec: 1 },
+    fur: { ramp: H2(["#0c0a12", "#1c1626", "#2e2440", "#463860", "#66548a", "#8a78b0"]) },
+    robe: { ramp: H2(["#0e0814", "#1e1030", "#34204e", "#4e3272", "#6e4a96", "#9070bc"]) },
+    crimson: { ramp: H2(["#2a0408", "#5a0a14", "#8e1a22", "#c43a32", "#ee7a5a"]), spec: 1 },
+    void: { ramp: H2(["#020104", "#0a0614", "#160e26", "#2a1a48", "#4a2e8a"]) },
+    cloth: { ramp: H2(["#08070c", "#15131c", "#24202e", "#3a3448", "#565070"]) },
+    porcelain: { ramp: H2(["#3a3438", "#6e6460", "#a89c92", "#ddd2c4", "#fbf3e6"]), spec: 1 },
+    drowned: { ramp: H2(["#081618", "#12282a", "#1e4440", "#326858", "#54907a", "#8ac0a0"]), spec: 1 },
+    flesh: { ramp: H2(["#1e0612", "#3e0c26", "#66183e", "#92305a", "#c25c7c", "#ec98a8"]), spec: 1 },
+    gold: { ramp: H2(["#2e1c06", "#6a4410", "#a87420", "#e0b040", "#fff0a0"]), spec: 1 },
+    iron: { ramp: H2(["#0e1016", "#22262e", "#3e4450", "#66707e", "#a4aebc", "#dce4f0"]), spec: 1 },
+    wood: { ramp: H2(["#1a0c06", "#36190c", "#5a2e14", "#84481e", "#b06e32"]) },
+    ichor: { ramp: H2(["#06140e", "#0e3a24", "#1e6a3a", "#46a050", "#9ae070"]), spec: 1 },
+    leather: { ramp: H2(["#120a08", "#24140c", "#3e2414", "#5e3a20", "#82542e"]) },
+    antler: { ramp: H2(["#1a120c", "#3a2a1c", "#6a5038", "#9a7c58", "#c8ac80"]) },
+    paper: { ramp: H2(["#16101c", "#2e2438", "#4e4058", "#786a80", "#a89aa8", "#d8ccd0"]) },
+    pale: { ramp: H2(["#2a2028", "#5a4a52", "#9a8a8e", "#cfc2c0", "#f6eee8"]), spec: 1 },
+    hair: { ramp: H2(["#040306", "#0c0a12", "#16121e", "#22202e"]) },
+    stone: { ramp: H2(["#121418", "#262a30", "#3e4448", "#5e6466", "#868a88", "#b0b0a8"]) },
+    marble: { ramp: H2(["#2a2830", "#4e4a56", "#7a7684", "#a8a4b0", "#d4d0d8", "#f4f0f4"]), spec: 1 },
+    moss: { ramp: H2(["#0a140c", "#16281a", "#244026", "#3a5e34", "#5a8048"]) },
+    wax: { ramp: H2(["#3a2e22", "#7a6a50", "#b8a684", "#e4d8b8", "#fff8e0"]) },
+    velvet: { ramp: H2(["#1a040a", "#360a16", "#5a1424", "#822236", "#a8404a"]) },
+    glass: { ramp: H2(["#0a1018", "#18283a", "#2e4a60", "#5a8098", "#a8d0e0"]), spec: 1 },
+    ink: { ramp: H2(["#07040b", "#100a16"]) }
+  };
+  var MAT_KEYS = Object.keys(MATS);
+  var INK = hex("#07040b");
+  var SPEC_HI = rgb(255, 246, 216);
+  var Lx = -0.5;
+  var Ly = -0.7;
+  var Lz = 0.5;
+  var Ln = Math.hypot(Lx, Ly, Lz);
+  var LX = Lx / Ln;
+  var LY = Ly / Ln;
+  var LZ = Lz / Ln;
+  var HX = LX;
+  var HY = LY;
+  var HZ = LZ + 1;
+  var Hn = Math.hypot(HX, HY, HZ);
+  var canvases = {};
+  function canvasFor(w, h) {
+    const k = w + "x" + h;
+    let c = canvases[k];
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      canvases[k] = c;
+    }
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, w, h);
+    return ctx;
+  }
+  var bakeStats = { n: 0, ms: 0 };
+  function bake(w, h, draw2, opt = {}) {
+    const t0 = performance.now();
+    const ctx = canvasFor(w, h);
+    const parts = [], byKey = /* @__PURE__ */ new Map();
+    const reg = (key2, p) => {
+      let k = byKey.get(key2);
+      if (k === void 0) {
+        k = parts.length;
+        parts.push(p);
+        byKey.set(key2, k);
+        const hsh = Math.imul(k + 1, 2654435761) >>> 0;
+        p.col = [hsh & 255, hsh >>> 8 & 255, hsh >>> 16 & 255];
+        p.css = `rgb(${p.col[0]},${p.col[1]},${p.col[2]})`;
+      }
+      return parts[k].css;
+    };
+    const matIndex = (name) => {
+      const i = MAT_KEYS.indexOf(name);
+      if (i < 0) throw new Error("no material " + name);
+      return i;
+    };
+    const m = (mat, z = 128, tone = 0) => reg(`${mat}|${z}|${tone}`, { mat: matIndex(mat), z, tone, kind: 0 });
+    m.g = (mat, z = 128, tone = 0) => reg(`g${mat}|${z}|${tone}`, { mat: matIndex(mat), z, tone, kind: 3 });
+    m.e = (col) => reg("e" + col, { mat: -1, z: 250, tone: 0, kind: 1, emit: hex(col) });
+    m.f = (col) => reg("f" + col, { mat: -1, z: 250, tone: 0, kind: 2, emit: hex(col) });
+    m.flat = (col, z = 200) => reg("c" + col + z, { mat: -1, z, tone: 0, kind: 4, emit: hex(col) });
+    if (opt.pre) opt.pre(ctx);
+    draw2(ctx, m);
+    const d = ctx.getImageData(0, 0, w, h).data, N = w * h, NP = parts.length;
+    const pKind = new Uint8Array(NP), pZ = new Uint8Array(NP), pTone = new Float32Array(NP), pGrp = new Int32Array(NP), pSpec = new Uint8Array(NP);
+    const pRamp = [], pDark = new Uint32Array(NP), pLine = new Uint32Array(NP), pLineL = new Float32Array(NP), pRim = new Uint32Array(NP), pEmit = new Uint32Array(NP);
+    parts.forEach((p, k) => {
+      pKind[k] = p.kind;
+      pZ[k] = p.z;
+      pTone[k] = p.tone;
+      pGrp[k] = p.kind === 0 || p.kind === 3 ? p.mat * 256 + p.z : 1e5 + k;
+      const M = p.mat >= 0 ? MATS[MAT_KEYS[p.mat]] : null, r = M ? M.ramp : [INK, INK];
+      pRamp[k] = r;
+      pSpec[k] = M && M.spec ? 1 : 0;
+      pDark[k] = r[0];
+      pLine[k] = r[1];
+      pLineL[k] = R(r[1]) + G(r[1]) + B(r[1]);
+      pRim[k] = r[Math.max(1, r.length - 2 - (opt.dim ? 1 : 0))];
+      pEmit[k] = p.emit || 0;
+    });
+    const exact = /* @__PURE__ */ new Map();
+    parts.forEach((p, k) => exact.set(p.col[0] << 16 | p.col[1] << 8 | p.col[2], k));
+    const id = new Int16Array(N).fill(-1), fuzzy = [], nb = new Int16Array(9);
+    for (let i = 0; i < N; i++) {
+      const j = i * 4;
+      if (d[j + 3] < 128) continue;
+      const k = exact.get(d[j] << 16 | d[j + 1] << 8 | d[j + 2]);
+      if (k !== void 0) id[i] = k;
+      else fuzzy.push(i);
+    }
+    for (const i of fuzzy) {
+      const x = i % w, y = i / w | 0;
+      let n = 0, best = -1, bn = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const k = id[yy * w + xx];
+        if (k >= 0) nb[n++] = k;
+      }
+      for (let a = 0; a < n; a++) {
+        let c = 0;
+        for (let b = 0; b < n; b++) if (nb[b] === nb[a]) c++;
+        if (c > bn) {
+          bn = c;
+          best = nb[a];
+        }
+      }
+      if (best < 0) {
+        const j = i * 4;
+        let bd = 1e9;
+        for (let k = 0; k < NP; k++) {
+          const c = parts[k].col, e = (c[0] - d[j]) ** 2 + (c[1] - d[j + 1]) ** 2 + (c[2] - d[j + 2]) ** 2;
+          if (e < bd) {
+            bd = e;
+            best = k;
+          }
+        }
+      }
+      id[i] = best;
+    }
+    const grp = new Int32Array(N).fill(-1), zz = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      const k = id[i];
+      if (k >= 0) {
+        grp[i] = pGrp[k];
+        zz[i] = pZ[k];
+      }
+    }
+    const dist = new Float32Array(N);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, g = grp[i];
+      if (g < 0) continue;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || grp[i - 1] !== g || grp[i + 1] !== g || grp[i - w] !== g || grp[i + w] !== g) {
+        dist[i] = 3;
+        continue;
+      }
+      let v = 1e6, q;
+      if ((q = dist[i - 1] + 3) < v) v = q;
+      if ((q = dist[i - w] + 3) < v) v = q;
+      if (grp[i - w - 1] === g && (q = dist[i - w - 1] + 4) < v) v = q;
+      if (grp[i - w + 1] === g && (q = dist[i - w + 1] + 4) < v) v = q;
+      dist[i] = v;
+    }
+    for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) {
+      const i = y * w + x, g = grp[i];
+      if (g < 0 || dist[i] === 3) continue;
+      let v = dist[i], q;
+      if ((q = dist[i + 1] + 3) < v) v = q;
+      if ((q = dist[i + w] + 3) < v) v = q;
+      if (grp[i + w + 1] === g && (q = dist[i + w + 1] + 4) < v) v = q;
+      if (grp[i + w - 1] === g && (q = dist[i + w - 1] + 4) < v) v = q;
+      dist[i] = v;
+    }
+    const RR = (opt.round || 6) * 3, hf = new Float32Array(N);
+    for (let i = 0; i < N; i++) if (grp[i] >= 0) hf[i] = Math.sqrt((dist[i] < RR ? dist[i] : RR) / RR);
+    const out = image(w, h), o = out.data, S2 = opt.relief || 3, dim = opt.dim || 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = id[i];
+      if (k < 0) continue;
+      const kind = pKind[k];
+      if (kind === 1 || kind === 2) {
+        o[i] = (pEmit[k] & 16777215 | (kind === 1 ? 254 : 252) << 24) >>> 0;
+        continue;
+      }
+      if (kind === 4) {
+        o[i] = pEmit[k];
+        continue;
+      }
+      const g = grp[i], hc = hf[i];
+      const hr = x < w - 1 && grp[i + 1] === g ? hf[i + 1] : hc, hl = x > 0 && grp[i - 1] === g ? hf[i - 1] : hc;
+      const hd = y < h - 1 && grp[i + w] === g ? hf[i + w] : hc, hu = y > 0 && grp[i - w] === g ? hf[i - w] : hc;
+      let nx = -(hr - hl) * S2, ny = -(hd - hu) * S2, nz = 1;
+      const nl = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+      nx *= nl;
+      ny *= nl;
+      nz = nl;
+      const ndl = nx * LX + ny * LY + nz * LZ;
+      let v = 0.25 + 0.75 * (ndl > 0 ? ndl : 0) + pTone[k] - dim;
+      const z = pZ[k] + 16;
+      if (y > 0 && zz[i - w] > z || y > 1 && zz[i - 2 * w] > z || x > 0 && zz[i - 1] > z || x < w - 1 && zz[i + 1] > z) v -= 0.18;
+      const ramp = pRamp[k], n = ramp.length;
+      const t = (v < 0 ? 0 : v > 0.999 ? 0.999 : v) * (n - 1), fl = t | 0, fr = t - fl;
+      let idx = fr > 0.35 && fr < 0.65 ? fl + (x + y & 1) : Math.round(t);
+      if (idx > n - 1) idx = n - 1;
+      let c = ramp[idx];
+      if (pSpec[k] && !dim) {
+        const nh = (nx * HX + ny * HY + nz * HZ) / Hn;
+        if (nh > 0.985) c = SPEC_HI;
+        else if (nh > 0.95) c = ramp[n - 1];
+      }
+      o[i] = (c & 16777215 | (kind === 3 ? 251 : 255) << 24) >>> 0;
+    }
+    const line = o.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = id[i];
+      if (k < 0 || pKind[k] === 1 || pKind[k] === 2) continue;
+      const z = zz[i] + 24;
+      let j = -1;
+      if (x > 0 && zz[i - 1] > z && id[i - 1] >= 0) j = i - 1;
+      else if (x < w - 1 && zz[i + 1] > z && id[i + 1] >= 0) j = i + 1;
+      else if (y > 0 && zz[i - w] > z && id[i - w] >= 0) j = i - w;
+      else if (y < h - 1 && zz[i + w] > z && id[i + w] >= 0) j = i + w;
+      if (j < 0) continue;
+      const kb = id[j];
+      if (pKind[kb] === 1 || pKind[kb] === 2) continue;
+      line[i] = ((pLineL[k] < pLineL[kb] ? pLine[k] : pLine[kb]) & 16777215 | o[i] & 4278190080) >>> 0;
+    }
+    o.set(line);
+    const rimW = opt.rim ?? (w >= 90 ? 2 : 1);
+    if (rimW) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = id[i];
+      if (k < 0 || pKind[k] !== 0) continue;
+      const openR = x === w - 1 || id[i + 1] < 0, openR2 = rimW > 1 && x < w - 2 && id[i + 1] >= 0 && id[i + 2] < 0 && pKind[id[i + 1]] === 0;
+      if (openR || openR2 || y === 0 || id[i - w] < 0) o[i] = (pRim[k] & 16777215 | 253 << 24) >>> 0;
+    }
+    if (opt.outline !== false) {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (id[i] >= 0) continue;
+        if (x < w - 1 && id[i + 1] >= 0) o[i] = pDark[id[i + 1]];
+        else if (y < h - 1 && id[i + w] >= 0) o[i] = pDark[id[i + w]];
+        else if (x > 0 && id[i - 1] >= 0 || y > 0 && id[i - w] >= 0) o[i] = INK;
+      }
+    }
+    bakeStats.n++;
+    bakeStats.ms += performance.now() - t0;
+    return out;
+  }
+
+  // src/gfx/rig.js
+  var ROLE_EYE = { plain: "#ffe8c0", ranged: "#ffe14a", fast: "#ff3a2a", heal: "#7aff6a", tank: "#ff8a1a", phase: "#6ae0ff", summon: "#ff3aff" };
+  var lighter = (hx) => {
+    const n = parseInt(hx.slice(1), 16), f = (v) => Math.min(255, v + (255 - v >> 1));
+    return "#" + [f(n >> 16), f(n >> 8 & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
+  };
+  function eyes(c, m, P, col, x, y, gap, s = 3, z = 230) {
+    for (const ex of [x - gap, x + gap]) {
+      if (P.shut) {
+        c.fillStyle = m("ink", z);
+        c.fillRect(Math.round(ex - s / 2) - 1, Math.round(y), s + 2, 1);
+        continue;
+      }
+      c.fillStyle = m.e(col);
+      c.fillRect(Math.round(ex - s / 2), Math.round(y - s / 2), s, s);
+      c.fillStyle = m.e(lighter(col));
+      c.fillRect(Math.round(ex - s / 2), Math.round(y - s / 2), Math.max(1, s - 2), Math.max(1, s - 2));
+    }
+  }
+  var claws = (c, m, x, y, dir, n = 3, len = 7, z = 200) => {
+    for (let i = 0; i < n; i++) stroke(c, [x + (i - 1) * 3, y, x + (i - 1) * 3 + dir * 2, y + len], m("bone", z), 2);
+  };
+  var flashAt = (c, m, x, y, r) => {
+    poly(c, [x - r, y, x - r * 0.3, y - r * 0.3, x, y - r, x + r * 0.3, y - r * 0.3, x + r, y, x + r * 0.3, y + r * 0.3, x, y + r, x - r * 0.3, y + r * 0.3], m.e("#ff9a2a"));
+    ell(c, x, y, r * 0.45, r * 0.45, m.e("#fff6c8"));
+  };
+  var RIGS = {
+    ghoul: { w: 96, h: 96, role: "plain", draw(c, m, P, E) {
+      const sw = P.legL * 6;
+      stroke(c, [40, 64, 33 + sw, 78, 30 + sw * 1.4, 92], m("skin", 90, -0.1), 7);
+      stroke(c, [56, 64, 63 - sw, 78, 66 - sw * 1.4, 92], m("skin", 90, -0.1), 7);
+      ell(c, 29 + sw * 1.4, 93, 6, 2.5, m("skin", 95));
+      ell(c, 67 - sw * 1.4, 93, 6, 2.5, m("skin", 95));
+      poly(c, [36, 58, 60, 58, 58, 70, 48, 74, 38, 70], m("leather", 110));
+      ell(c, 48, 48, 21, 17, m("skin", 120));
+      ell(c, 48, 36, 25, 11, m("skin", 125, 0.05));
+      for (let i = 0; i < 5; i++) stroke(c, [36 + i % 2, 44 + i * 4, 44, 46 + i * 4], m("skin", 120, -0.22), 1), stroke(c, [60 - i % 2, 44 + i * 4, 52, 46 + i * 4], m("skin", 120, -0.22), 1);
+      stroke(c, [48, 40, 48, 60], m("skin", 120, -0.18), 1);
+      const ay = (a) => 86 - a * 46, ax = (a) => a * 6;
+      stroke(c, [26, 36, 17 - ax(P.armL), 58 - P.armL * 22, 14 - ax(P.armL), ay(P.armL)], m("skin", 150), 6);
+      stroke(c, [70, 36, 79 + ax(P.armR), 58 - P.armR * 22, 82 + ax(P.armR), ay(P.armR)], m("skin", 150), 6);
+      claws(c, m, 14 - ax(P.armL), ay(P.armL) + 2, -1, 3, 7, 160);
+      claws(c, m, 82 + ax(P.armR), ay(P.armR) + 2, 1, 3, 7, 160);
+      ell(c, 48, 38, 11, 11, m("skin", 180, 0.08));
+      ell(c, 48, 30, 9, 4, m("skin", 182, 0.16));
+      const jw = 3 + P.jaw * 6;
+      poly(c, [40, 42, 56, 42, 54, 42 + jw, 42, 42 + jw], m("void", 190, -0.4));
+      for (let i = 0; i < 5; i++) {
+        poly(c, [41 + i * 3, 42, 42.5 + i * 3, 45, 44 + i * 3, 42], m("bone", 200));
+        poly(c, [41 + i * 3, 42 + jw, 42.5 + i * 3, 39 + jw, 44 + i * 3, 42 + jw], m("bone", 200));
+      }
+      eyes(c, m, P, E, 48, 34, 4.5, 3);
+    } },
+    hound: { w: 112, h: 72, role: "fast", draw(c, m, P, E) {
+      const s = P.legL * 7;
+      const leg = (x, ph, z) => {
+        stroke(c, [x, 44, x + ph, 58, x + ph * 1.3, 69], m("fur", z, -0.05), 5);
+        ell(c, x + ph * 1.3 + 1, 69.5, 3.5, 1.8, m("fur", z));
+      };
+      leg(70, -s, 80);
+      leg(28, s, 80);
+      ell(c, 56, 40, 34, 13, m("fur", 120));
+      ell(c, 74, 36, 17, 14, m("fur", 125, 0.06));
+      for (let i = 0; i < 10; i++) poly(c, [26 + i * 6, 32 - (i > 6 ? (i - 6) * 1.5 : 0), 29 + i * 6, 20 + i % 2 * 4 - (i > 5 ? 3 : 0), 32 + i * 6, 31], m("fur", 115, -0.2));
+      for (let i = 0; i < 4; i++) stroke(c, [44 + i * 6, 36, 46 + i * 6, 48], m("fur", 120, -0.2), 1);
+      stroke(c, [24, 36, 12, 30 + P.breath * 2, 6, 24], m("fur", 100), 3);
+      leg(78, s, 160);
+      leg(36, -s, 160);
+      const jw = 4 + P.jaw * 7;
+      ell(c, 90, 40, 12, 10, m("fur", 190, 0.1));
+      poly(c, [86, 44, 108, 42, 106, 47, 88, 49], m("fur", 195, 0.05));
+      poly(c, [88, 48, 106, 47, 104, 47 + jw, 90, 49 + jw * 0.6], m("crimson", 192, -0.2));
+      for (let i = 0; i < 5; i++) poly(c, [90 + i * 3.4, 47.5, 91.5 + i * 3.4, 51, 93 + i * 3.4, 47.3], m("bone", 205));
+      poly(c, [84, 32, 88, 22, 92, 32], m("fur", 185));
+      poly(c, [92, 31, 97, 22, 99, 33], m("fur", 186));
+      eyes(c, m, P, E, 94, 38, 4, 3);
+    } },
+    cultist: { w: 96, h: 96, role: "ranged", draw(c, m, P, E) {
+      const sw = P.legL * 3;
+      poly(c, [48, 8, 60, 24, 66, 50, 72 + sw, 93, 24 + sw, 93, 30, 50, 36, 24], m("robe", 120));
+      poly(c, [44, 40, 52, 40, 54 + sw, 93, 42 + sw, 93], m("crimson", 130));
+      poly(c, [24 + sw, 90, 72 + sw, 90, 72 + sw, 93, 24 + sw, 93], m("crimson", 128));
+      for (let i = 0; i < 3; i++) stroke(c, [38 - i * 3, 52 + i * 4, 34 - i * 4 + sw, 90], m("robe", 120, -0.2), 1);
+      stroke(c, [58 + 2, 54, 64 + sw, 90], m("robe", 120, -0.2), 1);
+      ell(c, 48, 27, 8, 9, m("void", 150, -0.5));
+      poly(c, [38, 22, 48, 9, 58, 22, 56, 26, 48, 16, 40, 26], m("robe", 160, 0.1));
+      stroke(c, [36, 40, 42, 52, 52, 52], m("robe", 170, -0.05), 6);
+      ell(c, 53, 52, 3, 3, m("pale", 175));
+      const up = P.armR * 8 + P.flash * 4;
+      stroke(c, [58, 36, 70, 44 - up * 0.5, 80, 46 - up], m("robe", 170), 7);
+      ell(c, 81, 46 - up, 3.5, 3.5, m("pale", 180));
+      poly(c, [80, 42 - up, 93, 40 - up, 93, 44 - up, 82, 46 - up], m("iron", 190));
+      poly(c, [79, 45 - up, 84, 45 - up, 82, 52 - up, 78, 51 - up], m("wood", 185));
+      if (P.flash) flashAt(c, m, 92, 41 - up, 11);
+      eyes(c, m, P, E, 48, 27, 3.5, 3);
+    } },
+    shade: { w: 96, h: 96, role: "phase", draw(c, m, P, E) {
+      const wob = P.breath ? 1.5 : -1.5, sw = P.legL * 3;
+      const shape = (k) => [48, 6 - k, 60 + k + wob, 22, 66 + k, 44, 74 + k + sw, 70, 66 + k, 80, 70 + k, 94, 58, 86, 52, 95, 44, 86, 36, 94, 30 - k, 80, 22 - k - sw, 70, 30 - k, 44, 36 - k - wob, 22];
+      poly(c, shape(1.5), m.e("#8a62e0"));
+      poly(c, shape(0), m.g("void", 120));
+      ell(c, 48, 26, 10, 12, m("void", 150, -0.3));
+      const a = P.armL * 14;
+      stroke(c, [34, 40, 18, 52 - a, 8, 44 - a * 1.4], m.e("#8a62e0"), 4);
+      stroke(c, [62, 40, 78, 52 - a, 88, 44 - a * 1.4], m.e("#8a62e0"), 4);
+      stroke(c, [34, 40, 18, 52 - a, 8, 44 - a * 1.4], m("void", 140), 2);
+      stroke(c, [62, 40, 78, 52 - a, 88, 44 - a * 1.4], m("void", 140), 2);
+      for (let i = 0; i < 3; i++) {
+        stroke(c, [8, 44 - a * 1.4, 2 + i * 2, 36 - a * 1.4 + i * 3], m.e("#d2b8ff"), 1);
+        stroke(c, [88, 44 - a * 1.4, 94 - i * 2, 36 - a * 1.4 + i * 3], m.e("#d2b8ff"), 1);
+      }
+      if (!P.shut) {
+        poly(c, [42, 26 + P.jaw * 2, 54, 26 + P.jaw * 2, 48, 38 + P.jaw * 8], m.e("#2a0a3a"));
+      }
+      eyes(c, m, P, E, 48, 22, 4, 3);
+    } },
+    servant: { w: 96, h: 96, role: "plain", draw(c, m, P, E) {
+      const sw = P.legL * 4;
+      poly(c, [40, 62, 46, 62, 44 + sw, 92, 38 + sw, 92], m("cloth", 90));
+      poly(c, [50, 62, 56, 62, 58 - sw, 92, 52 - sw, 92], m("cloth", 90));
+      ell(c, 41 + sw, 93, 5, 2, m("leather", 95));
+      ell(c, 55 - sw, 93, 5, 2, m("leather", 95));
+      poly(c, [24, 28, 72, 28, 66, 66, 60, 74, 48, 66, 36, 74, 30, 66], m("cloth", 120));
+      poly(c, [42, 28, 54, 28, 52, 54, 48, 58, 44, 54], m("porcelain", 130, -0.15));
+      poly(c, [45, 30, 51, 30, 48, 34], m("crimson", 135));
+      for (const x of [48]) for (let i = 0; i < 3; i++) ell(c, x, 40 + i * 5, 1, 1, m("gold", 140));
+      stroke(c, [24, 30, 20, 50, 22, 66], m("cloth", 115, -0.1), 7);
+      ell(c, 22, 68, 4, 4, m("porcelain", 120));
+      const r = P.armR;
+      stroke(c, [72, 30, 78, 46 - r * 18, 70, 52 - r * 26], m("cloth", 170), 7);
+      ell(c, 69, 53 - r * 26, 4, 4, m("porcelain", 175));
+      ell(c, 74, 50 - r * 30, 18, 4, m("iron", 185));
+      ell(c, 74, 49 - r * 30, 15, 2.5, m("iron", 186, 0.15));
+      poly(c, [62, 46 - r * 30, 66, 36 - r * 30, 70, 46 - r * 30], m("glass", 190));
+      ell(c, 48, 18, 10, 12, m("cloth", 150, -0.2));
+      ell(c, 48, 18, 8.5, 10.5, m("porcelain", 170, 0.1));
+      ell(c, 44, 16, 2.6, 2, m("void", 180, -0.4));
+      ell(c, 52, 16, 2.6, 2, m("void", 180, -0.4));
+      stroke(c, [45, 24 + P.jaw * 2, 48, 25 + P.jaw * 3, 51, 24 + P.jaw * 2], m("void", 180, -0.4), 1);
+      eyes(c, m, P, E, 48, 16, 4, 2, 240);
+    } },
+    drowned: { w: 96, h: 96, role: "plain", draw(c, m, P, E) {
+      const sw = P.legL * 4;
+      stroke(c, [42, 74, 40 + sw, 92], m("drowned", 90), 9);
+      stroke(c, [56, 74, 58 - sw, 92], m("drowned", 90), 9);
+      ell(c, 48, 62, 22, 22, m("drowned", 120));
+      ell(c, 48, 38, 15, 14, m("drowned", 122, 0.05));
+      ell(c, 52, 66, 10, 8, m("drowned", 124, 0.12));
+      for (const [x, l] of [[30, 30], [36, 40], [62, 36], [67, 26]]) curve(c, [x, 36, x - 3, 36 + l / 2, x + 1, 36 + l], m("moss", 140), 2);
+      const a = P.armL;
+      stroke(c, [34, 40, 22, 62 - a * 20, 20, 84 - a * 40], m("drowned", 160, -0.05), 7);
+      stroke(c, [62, 40, 74, 62 - a * 20, 76, 84 - a * 40], m("drowned", 160, -0.05), 7);
+      claws(c, m, 20, 86 - a * 40, -1, 3, 6, 170);
+      claws(c, m, 76, 86 - a * 40, 1, 3, 6, 170);
+      ell(c, 48, 26, 10, 10, m("drowned", 180, 0.08));
+      for (const [x, dx] of [[39, -3], [41, -2], [43, -1], [53, 1], [55, 2], [57, 3]]) curve(c, [x, 17, x + dx, 28, x + dx * 2, 42], m("hair", 190), 2);
+      ell(c, 48, 33 + P.jaw * 2, 4, 2 + P.jaw * 3, m("void", 195, -0.3));
+      for (const [x, y] of [[36, 50], [60, 56], [44, 74], [24, 70 - a * 30], [72, 72 - a * 30]]) {
+        c.fillStyle = m.e("#5ad8c0");
+        c.fillRect(x, y + (P.breath ? 2 : 0), 1, 2);
+      }
+      eyes(c, m, P, E, 48, 27, 4, 3, 200);
+    } },
+    mass: { w: 112, h: 80, role: "tank", draw(c, m, P, E) {
+      const sq = P.breath * 2 + P.legL * 2;
+      for (let i = 0; i < 7; i++) stroke(c, [14 + i * 14, 66, 8 + i * 15 + P.legL * 4 * (i % 2 ? 1 : -1), 78], m("flesh", 80, -0.1), 6);
+      ell(c, 56, 52 - sq * 0.5, 50, 26 + sq * 0.5, m("flesh", 120));
+      ell(c, 40, 42 - sq, 22, 14, m("flesh", 125, 0.08));
+      ell(c, 76, 44 - sq, 20, 13, m("flesh", 126, 0.06));
+      ell(c, 58, 30 - sq, 18, 12, m("flesh", 130, 0.1));
+      const jw = 5 + P.jaw * 8;
+      ell(c, 56, 62, 22, jw, m("void", 160, -0.4));
+      for (let i = 0; i < 9; i++) {
+        poly(c, [37 + i * 4.4, 62 - jw + 2, 39 + i * 4.4, 62, 41 + i * 4.4, 62 - jw + 2], m("bone", 170));
+      }
+      const E7 = [[34, 40], [48, 30], [64, 26], [80, 38], [92, 50], [22, 52], [58, 44]];
+      E7.forEach(([x, y], i) => {
+        if (P.shut || (i + P.blink) % 3 === 0 && P.blink >= 0) {
+          stroke(c, [x - 3, y - sq, x + 3, y - sq], m("flesh", 150, -0.3), 1);
+          return;
+        }
+        ell(c, x, y - sq, 4, 3.5, m("pale", 150));
+        c.fillStyle = m.e(E);
+        c.fillRect(x - 1, y - 1 - sq, 3, 3);
+      });
+    } },
+    priest: { w: 96, h: 96, role: "heal", draw(c, m, P, E) {
+      const sw = P.legL * 3, r = P.raise;
+      poly(c, [48, 16, 62, 30, 68, 60, 74 + sw, 93, 22 + sw, 93, 28, 60, 34, 30], m("crimson", 120));
+      poly(c, [42, 30, 54, 30, 52 + sw, 93, 44 + sw, 93], m("gold", 130));
+      for (let i = 0; i < 4; i++) ell(c, 48 + sw * (i / 4), 44 + i * 12, 2.5, 3, m("crimson", 135, -0.25));
+      poly(c, [22 + sw, 90, 74 + sw, 90, 74 + sw, 93, 22 + sw, 93], m("gold", 128, -0.1));
+      poly(c, [40, 18, 48, -2 + 2, 56, 18, 54, 22, 42, 22], m("gold", 160, 0.05));
+      stroke(c, [48, 3, 48, 20], m("crimson", 162), 2);
+      ell(c, 48, 25, 7, 7, m("pale", 150, -0.1));
+      eyes(c, m, P, E, 48, 24, 3, 2, 170);
+      stroke(c, [44, 30, 48, 34, 52, 30], m("pale", 155, -0.25), 1);
+      const sy = -r * 12, sx = 78;
+      stroke(c, [sx, 8 + sy, sx, 94 + sy * 0.3], m("wood", 140), 3);
+      poly(c, [sx - 6, 10 + sy, sx, 2 + sy, sx + 6, 10 + sy, sx, 16 + sy], m("gold", 150));
+      ell(c, sx, 9 + sy, 3, 3, m.f(E));
+      c.fillStyle = m.e("#e8ffe0");
+      c.fillRect(sx - 1, 8 + sy, 1, 1);
+      if (r > 0.5) for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        c.fillStyle = m.e(E);
+        c.fillRect(Math.round(sx + Math.cos(a) * 11) - 1, Math.round(9 + sy + Math.sin(a) * 11) - 1, 2, 2);
+      }
+      stroke(c, [60, 34, 70, 46 + sy * 0.5, sx - 2, 44 + sy], m("crimson", 170), 6);
+      ell(c, sx - 1, 44 + sy, 3, 3, m("pale", 175));
+      stroke(c, [36, 34, 30, 52, 36, 62], m("crimson", 165, -0.05), 6);
+      ell(c, 37, 63, 3, 3, m("pale", 168));
+    } },
+    // ---------------------------------------------------------------------------------------------------- bosses
+    stag: { w: 144, h: 144, role: "summon", boss: true, draw(c, m, P, E) {
+      const sw = P.legL * 5, r = P.raise;
+      poly(c, [72, 40, 98, 56, 108, 100, 114 + sw, 141, 30 + sw, 141, 36, 100, 46, 56], m("fur", 110));
+      for (let i = 0; i < 9; i++) poly(c, [32 + i * 9 + sw, 141, 36 + i * 9 + sw, 128 + i % 3 * 3, 40 + i * 9 + sw, 141], m("fur", 112, -0.2));
+      for (let i = 0; i < 5; i++) stroke(c, [52 + i * 10, 64, 48 + i * 11 + sw, 136], m("fur", 110, -0.15), 1);
+      poly(c, [56, 52, 88, 52, 84, 70, 60, 70], m("bone", 130, -0.1));
+      for (let i = 0; i < 4; i++) ell(c, 60 + i * 8, 60, 3.5, 4, m("bone", 135, 0.05));
+      const ant = (s) => {
+        const b = 72 + s * 8;
+        stroke(c, [b, 30, b + s * 22, 14, b + s * 44, 6], m("antler", 100), 5);
+        stroke(c, [b + s * 14, 20, b + s * 12, 2], m("antler", 100), 4);
+        stroke(c, [b + s * 30, 10, b + s * 36, -2], m("antler", 100), 3);
+        stroke(c, [b + s * 40, 8, b + s * 56, 18], m("antler", 100), 3);
+        stroke(c, [b + s * 26, 12, b + s * 46, 28], m("antler", 100), 3);
+      };
+      ant(-1);
+      ant(1);
+      ell(c, 72, 38, 13, 17, m("bone", 160, 0.05));
+      poly(c, [62, 46, 82, 46, 78, 58, 66, 58], m("bone", 162, -0.08));
+      poly(c, [68, 50, 76, 50, 72, 56], m("void", 170, -0.4));
+      ell(c, 66, 36, 4, 4, m("void", 165, -0.4));
+      ell(c, 78, 36, 4, 4, m("void", 165, -0.4));
+      eyes(c, m, P, E, 72, 36, 6, 4, 175);
+      stroke(c, [118, 34 - r * 10, 118, 141], m("wood", 150), 4);
+      curve(c, [118, 34 - r * 10, 132, 22 - r * 10, 124, 12 - r * 10], m("wood", 150), 4);
+      stroke(c, [96, 60, 112, 76, 116, 82], m("fur", 170), 9);
+      ell(c, 117, 82, 5, 5, m("pale", 175));
+      const lh = r ? 40 : P.armL * 30;
+      stroke(c, [48, 60, 32, 80 - lh, 26, 96 - lh * 1.6], m("fur", 170), 9);
+      ell(c, 26, 98 - lh * 1.6, 5, 5, m("pale", 175));
+      claws(c, m, 26, 100 - lh * 1.6, -1, 3, 8, 180);
+      if (r) for (let i = 0; i < 5; i++) {
+        c.fillStyle = m.e(E);
+        c.fillRect(14 + i * 6, 20 + i % 2 * 6, 3, 3);
+      }
+    } },
+    widow: { w: 144, h: 144, role: "summon", boss: true, draw(c, m, P, E) {
+      const sw = P.legL * 4, r = P.raise;
+      poly(c, [72, 36, 92, 54, 104, 100, 118 + sw, 141, 26 + sw, 141, 40, 100, 52, 54], m("paper", 110));
+      for (let i = 0; i < 11; i++) poly(c, [26 + i * 8.6 + sw, 141, 30 + i * 8.6 + sw, 126 + i % 2 * 6, 34 + i * 8.6 + sw, 141], m("paper", 112, -0.22));
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) poly(c, [54 + i * 11, 70 + j * 22, 58 + i * 11, 64 + j * 22, 62 + i * 11, 70 + j * 22, 58 + i * 11, 76 + j * 22], m("paper", 110, -0.14));
+      poly(c, [60, 50, 84, 50, 80, 60, 64, 60], m("velvet", 130));
+      const a = r ? 1 : P.armL;
+      stroke(c, [54, 56, 28, 74 - a * 30, 10, 110 - a * 70], m("paper", 160, -0.05), 6);
+      stroke(c, [90, 56, 116, 74 - a * 30, 134, 110 - a * 70], m("paper", 160, -0.05), 6);
+      for (let i = 0; i < 4; i++) {
+        stroke(c, [10, 110 - a * 70, 2 + i * 3, 126 - a * 70], m("pale", 170), 2);
+        stroke(c, [134, 110 - a * 70, 142 - i * 3, 126 - a * 70], m("pale", 170), 2);
+      }
+      poly(c, [54, 26, 72, 4, 90, 26, 96, 70, 84, 52, 60, 52, 48, 70], m("hair", 140));
+      poly(c, [62, 14, 72, 2, 82, 14, 80, 20, 64, 20], m("hair", 205, 0.1));
+      ell(c, 72, 34, 10, 14, m("pale", 150, 0.05));
+      const jw = 2 + P.jaw * 8;
+      ell(c, 72, 42 + jw / 2, 4, jw / 2 + 1, m("void", 160, -0.4));
+      ell(c, 67, 31, 3, 2.5, m("void", 155, -0.4));
+      ell(c, 77, 31, 3, 2.5, m("void", 155, -0.4));
+      eyes(c, m, P, E, 72, 31, 5, 3, 170);
+      poly(c, [60, 20, 84, 20, 86, 30, 72, 26, 58, 30], m.g("hair", 210));
+    } },
+    waiter: { w: 144, h: 144, role: "summon", boss: true, draw(c, m, P, E) {
+      const sq = P.breath * 3, jw = 12 + P.jaw * 14, r = P.raise;
+      for (let i = 0; i < 9; i++) curve(c, [16 + i * 14, 110, i * 16 - 6 + P.legL * 6 * (i % 2 ? 1 : -1), 142, 10 + i * 15, 141], m("flesh", 80, -0.1), 7);
+      ell(c, 72, 84 - sq, 66, 50 + sq, m("flesh", 120));
+      ell(c, 50, 60 - sq, 30, 22, m("flesh", 124, 0.08));
+      ell(c, 96, 62 - sq, 28, 20, m("flesh", 125, 0.06));
+      ell(c, 72, 44 - sq, 26, 18, m("flesh", 128, 0.12));
+      for (let i = 0; i < 6; i++) curve(c, [30 + i * 16, 50, 26 + i * 17, 80, 34 + i * 15, 118], m("flesh", 122, -0.2), 1);
+      ell(c, 72, 98, 42, jw, m("void", 160, -0.5));
+      for (let i = 0; i < 13; i++) {
+        poly(c, [36 + i * 5.6, 98 - jw + 3, 38.5 + i * 5.6, 98 - 2, 41 + i * 5.6, 98 - jw + 3], m("bone", 170));
+        poly(c, [38 + i * 5.2, 98 + jw - 3, 40.5 + i * 5.2, 98 + 4, 43 + i * 5.2, 98 + jw - 3], m("bone", 170, -0.1));
+      }
+      if (r) {
+        stroke(c, [20, 70, 6, 40, 14, 18], m("flesh", 175), 6);
+        stroke(c, [124, 70, 138, 40, 130, 18], m("flesh", 175), 6);
+      }
+      const E7 = [[46, 52, 6], [98, 52, 6], [72, 40, 5], [28, 72, 4], [116, 72, 4], [58, 36, 3], [86, 36, 3]];
+      E7.forEach(([x, y, s], i) => {
+        if (P.shut || (i + P.blink) % 4 === 0 && P.blink >= 0) {
+          stroke(c, [x - s, y - sq, x + s, y - sq], m("flesh", 150, -0.3), 2);
+          return;
+        }
+        ell(c, x, y - sq, s * 1.3, s, m("pale", 150));
+        c.fillStyle = m.e(E);
+        c.fillRect(Math.round(x - s / 2), Math.round(y - s / 2 - sq), s, s);
+        c.fillStyle = m.e("#300010");
+        c.fillRect(Math.round(x), Math.round(y - s / 2 - sq), 1, s);
+      });
+    } }
+  };
+  var P0 = { legL: 0, legR: 0, armL: 0, armR: 0, jaw: 0, shut: 0, flash: 0, breath: 0, raise: 0, blink: -1 };
+  var FRAMES = [
+    ["idle", { blink: 0 }, {}],
+    ["idle", { breath: 1, blink: 1 }, { sq: 0.025 }],
+    ...[0, 1, 2, 3].map((k) => ["walk", { legL: Math.sin(k * Math.PI / 2), legR: -Math.sin(k * Math.PI / 2), blink: k }, { y: k % 2 ? -1.5 : 0 }]),
+    ["attack", { armL: 1, armR: 1, jaw: 0.3, raise: 1 }, { lean: -0.08 }],
+    ["attack", { armL: -0.4, armR: -0.2, jaw: 1, flash: 1 }, { lean: 0.09, y: 1 }],
+    ["hurt", { shut: 1, jaw: 0.6, armL: 0.3, armR: 0.3 }, { lean: -0.16, x: 3 }],
+    ["death", { shut: 1, jaw: 1, armL: 0.6, armR: 0.6 }, { lean: -0.12, sq: 0.08 }],
+    ["death", { shut: 1, jaw: 1, armL: 0.8, armR: 0.2 }, { rot: -0.5 }],
+    ["death", { shut: 1, jaw: 0.5, armL: 0.2, armR: 0.1 }, { rot: -1.1 }],
+    ["death", { shut: 1, jaw: 0.3 }, { rot: -Math.PI / 2, corpse: 1 }]
+  ];
+  var BOSS_FRAMES = [["attack", { armL: -0.6, armR: -0.6, jaw: 0.8, flash: 1 }, { lean: 0.12, y: 2 }], ["summon", { raise: 1, armL: 1, armR: 1, jaw: 0.5 }, { lean: -0.05 }]];
+  function bakeFrame(rig, eye2, pose, tf) {
+    const { w, h } = rig, px = w / 2, py = h - 2;
+    return bake(w, h, (c, m) => rig.draw(c, m, pose, eye2), {
+      dim: tf.corpse ? 0.14 : 0,
+      pre: (ctx) => {
+        if (tf.rot !== void 0) {
+          const a = tf.rot, k = tf.corpse ? 0.85 : 1, len = h * 0.82 * k;
+          ctx.translate(px + Math.sin(-a) * len * 0.5, py - (tf.corpse ? h * 0.1 : 0));
+          if (tf.corpse) ctx.scale(1, 0.62);
+          ctx.rotate(a);
+          ctx.scale(k, k);
+          ctx.translate(-px, -py);
+          return;
+        }
+        ctx.translate(px + (tf.x || 0), py + (tf.y || 0));
+        ctx.rotate(tf.lean || 0);
+        ctx.scale(1 + (tf.sq || 0) * 0.5, 1 - (tf.sq || 0));
+        ctx.translate(-px, -py);
+      }
+    });
+  }
+  function bakeEnemyFirst(look) {
+    const rig = RIGS[look], eye2 = ROLE_EYE[rig.role];
+    const list = rig.boss ? [...FRAMES.slice(0, 8), BOSS_FRAMES[0], ...FRAMES.slice(8), BOSS_FRAMES[1]] : FRAMES;
+    const frames = {}, jobs = [];
+    const first = bakeFrame(rig, eye2, { ...P0, ...list[0][1] }, list[0][2]);
+    for (const [name, pose, tf] of list) {
+      const arr = frames[name] || (frames[name] = []), i = arr.length;
+      arr.push(first);
+      jobs.push(() => {
+        arr[i] = bakeFrame(rig, eye2, { ...P0, ...pose }, tf);
+      });
+    }
+    jobs.shift();
+    return { img: first, frames, jobs, role: rig.role };
+  }
+  var ENEMY_LOOKS = Object.keys(RIGS);
 
   // src/gfx/sprites.js
-  var eyes = (ctx, x, y, gap, r = 1.6, col = "#ff3030") => {
-    ell(ctx, x - gap, y, r, r * 0.8, col);
-    ell(ctx, x + gap, y, r, r * 0.8, col);
-  };
-  function ghoul() {
-    return sculpt(64, 64, (c) => {
-      const skin = lin(c, 20, 0, 44, 0, ["#4c5a48", "#7a8a6a", "#3a4636"]);
-      poly(c, [22, 62, 26, 44, 30, 62], "#2e3628");
-      poly(c, [34, 62, 38, 44, 42, 62], "#2e3628");
-      ell(c, 32, 36, 13, 12, skin);
-      for (let i = 0; i < 4; i++) stroke(c, [24, 31 + i * 4, 40, 31 + i * 4], "#3a4434", 1);
-      poly(c, [20, 30, 10, 46, 8, 58, 13, 57, 16, 47, 24, 36], "#5c6a52");
-      poly(c, [44, 30, 54, 46, 56, 58, 51, 57, 48, 47, 40, 36], "#5c6a52");
-      for (let i = 0; i < 3; i++) {
-        stroke(c, [9 + i * 2, 57, 7 + i * 2, 62], "#d8d0b0", 1);
-        stroke(c, [51 + i * 2, 57, 52 + i * 2, 62], "#d8d0b0", 1);
-      }
-      ell(c, 32, 21, 8, 8, lin(c, 24, 14, 40, 28, ["#8a9a7a", "#4c5a48"]));
-      poly(c, [26, 25, 38, 25, 36, 29, 28, 29], "#1a0e0e");
-      for (let i = 0; i < 5; i++) poly(c, [27 + i * 2.2, 25, 28 + i * 2.2, 27.5, 29 + i * 2.2, 25], "#e8e0c8");
-    }, (c) => eyes(c, 32, 19, 3.2));
-  }
-  function hound() {
-    return sculpt(64, 64, (c) => {
-      const fur = lin(c, 0, 30, 0, 56, ["#3a3044", "#1e1826"]);
-      for (const x of [16, 22, 42, 48]) poly(c, [x - 2, 50, x + 2, 50, x + 1, 63, x - 1, 63], "#1a1420");
-      ell(c, 32, 44, 20, 9, fur);
-      for (let i = 0; i < 7; i++) poly(c, [16 + i * 5, 38, 18 + i * 5, 30 - i % 2 * 3, 20 + i * 5, 38], "#2a2234");
-      ell(c, 50, 40, 9, 7, "#2e2638");
-      poly(c, [52, 38, 62, 44, 52, 48], "#2e2638");
-      poly(c, [53, 45, 61, 45, 58, 48], "#120606");
-      for (let i = 0; i < 3; i++) poly(c, [54 + i * 2.5, 45, 55 + i * 2.5, 47, 56 + i * 2.5, 45], "#e0d8c0");
-      poly(c, [46, 34, 48, 26, 51, 34], "#2a2234");
-      curve(c, [12, 42, 4, 36, 2, 46], "#2a2234", 3);
-    }, (c) => {
-      ell(c, 53, 39, 1.6, 1.2, "#ff3a2a");
-      ell(c, 49, 39, 1.2, 1, "#ff3a2a");
-    });
-  }
-  function cultist(robe = "#2a1838", trim = "#8a1a22") {
-    return sculpt(64, 64, (c) => {
-      poly(c, [20, 63, 24, 30, 32, 14, 40, 30, 44, 63], lin(c, 20, 0, 44, 0, ["#160c1e", robe, "#120a18"]));
-      for (let i = 0; i < 6; i++) poly(c, [20 + i * 4, 63, 22 + i * 4, 58 + i % 2 * 3, 24 + i * 4, 63], trim);
-      ell(c, 32, 22, 8, 10, "#1e1228");
-      ell(c, 32, 24, 5, 6, "#050306");
-      poly(c, [40, 36, 50, 40, 50, 43, 40, 41], "#1e1228");
-      poly(c, [48, 38, 58, 38, 58, 41, 52, 41, 51, 45, 48, 45], "#3a3a44");
-    }, (c) => eyes(c, 32, 24, 2.2, 1.3));
-  }
-  function shade2() {
-    return sculpt(64, 64, (c) => {
-      c.globalAlpha = 1;
-      poly(c, [18, 64, 20, 30, 32, 8, 44, 30, 46, 64, 40, 54, 34, 64, 28, 54, 24, 64], lin(c, 0, 8, 0, 64, ["#0c0810", "#1a1222", "#2a1e36"]));
-      poly(c, [20, 30, 6, 40, 4, 50, 10, 44, 14, 50, 16, 42, 22, 36], "#120c18");
-      poly(c, [44, 30, 58, 40, 60, 50, 54, 44, 50, 50, 48, 42, 42, 36], "#120c18");
-      for (const [x, y] of [[5, 50], [9, 47], [13, 49], [59, 50], [55, 47], [51, 49]]) stroke(c, [x, y, x, y + 5], "#3a2e46", 1);
-    }, (c) => eyes(c, 32, 20, 3, 1.8));
-  }
-  function servant() {
-    return sculpt(64, 64, (c) => {
-      poly(c, [24, 63, 25, 40, 30, 40, 30, 63], "#121014");
-      poly(c, [34, 63, 34, 40, 39, 40, 40, 63], "#121014");
-      poly(c, [21, 44, 22, 22, 32, 20, 42, 22, 43, 44], lin(c, 20, 0, 44, 0, ["#0e0c12", "#24202c", "#0e0c12"]));
-      poly(c, [29, 22, 32, 34, 35, 22], "#d8d4cc");
-      ell(c, 32, 13, 6, 8, lin(c, 0, 5, 0, 21, ["#b8b0a8", "#7a7068"]));
-      ell(c, 29.5, 12, 1.8, 2.4, "#050306");
-      ell(c, 34.5, 12, 1.8, 2.4, "#050306");
-      ell(c, 32, 17.5, 2, 1.5, "#050306");
-      poly(c, [42, 26, 52, 30, 52, 33, 42, 30], "#24202c");
-      ell(c, 52, 30, 8, 1.5, "#9a9aa6");
-      ell(c, 53, 27.5, 2.5, 2.5, "#8a1a22");
-    });
-  }
-  function drowned() {
-    return sculpt(64, 64, (c) => {
-      const skin = lin(c, 16, 0, 48, 0, ["#203a3a", "#4a7a6a", "#1c3030"]);
-      poly(c, [22, 63, 24, 46, 30, 46, 29, 63], "#1c3030");
-      poly(c, [35, 63, 34, 46, 40, 46, 42, 63], "#1c3030");
-      ell(c, 32, 36, 15, 14, skin);
-      ell(c, 32, 18, 9, 9, lin(c, 0, 9, 0, 27, ["#5a8a7a", "#2a4a44"]));
-      poly(c, [25, 22, 39, 22, 37, 26, 27, 26], "#081010");
-      for (let i = 0; i < 6; i++) stroke(c, [20 + i * 5, 46, 20 + i * 5 + i % 2, 52 + i % 3 * 3], "#2a5a50", 1);
-      poly(c, [17, 30, 8, 44, 12, 46, 20, 36], skin);
-      poly(c, [47, 30, 56, 44, 52, 46, 44, 36], skin);
-      for (const x of [24, 30, 36]) stroke(c, [x, 30, x + 3, 32], "#1a2a28", 1);
-    }, (c) => {
-      ell(c, 27.5, 16, 2.4, 2.4, "#e8f080");
-      ell(c, 36.5, 16, 2.4, 2.4, "#e8f080");
-      ell(c, 27.5, 16, 0.8, 1.6, "#202000");
-      ell(c, 36.5, 16, 0.8, 1.6, "#202000");
-    });
-  }
-  function mass() {
-    return sculpt(64, 64, (c) => {
-      for (let i = 0; i < 6; i++) curve(c, [12 + i * 8, 52, 6 + i * 10, 64, 10 + i * 9, 63], "#4a1c3a", 3);
-      ell(c, 32, 46, 26, 16, rad(c, 28, 40, 28, ["#a04a6a", "#6a2448", "#3a1028"]));
-      ell(c, 24, 34, 12, 10, "#7a2c52");
-      ell(c, 42, 36, 11, 9, "#6a2448");
-      poly(c, [22, 50, 42, 50, 38, 56, 26, 56], "#1a0610");
-      for (let i = 0; i < 6; i++) poly(c, [23 + i * 3.3, 50, 24.5 + i * 3.3, 53, 26 + i * 3.3, 50], "#e8dcc8");
-    }, (c) => {
-      for (const [x, y, r] of [[22, 34, 2.5], [30, 30, 1.6], [42, 34, 2.2], [36, 42, 1.4], [16, 44, 1.6], [48, 44, 1.8], [26, 42, 1.2]]) {
-        ell(c, x, y, r, r, "#f0e060");
-        ell(c, x, y, r * 0.4, r * 0.8, "#300808");
-      }
-    });
-  }
-  function priest() {
-    return sculpt(64, 64, (c) => {
-      poly(c, [18, 63, 23, 28, 32, 18, 41, 28, 46, 63], lin(c, 18, 0, 46, 0, ["#2a0a10", "#5a1420", "#2a0a10"]));
-      poly(c, [29, 26, 35, 26, 34, 63, 30, 63], "#c89a3a");
-      ell(c, 32, 16, 6, 7, "#1a0e14");
-      poly(c, [26, 12, 32, 0, 38, 12], "#3a0e18");
-      stroke(c, [50, 10, 50, 63], "#3a2414", 2);
-      ell(c, 50, 9, 4, 4, "#2a1a10");
-      poly(c, [41, 30, 50, 34, 50, 37, 41, 35], "#4a1018");
-    }, (c) => {
-      eyes(c, 32, 17, 2.2, 1.3);
-      ell(c, 50, 9, 2.4, 1.6, "#ff5030");
-      ell(c, 50, 9, 0.8, 1.2, "#200000");
-    });
-  }
-  function stag() {
-    return sculpt(96, 96, (c) => {
-      poly(c, [30, 95, 36, 50, 48, 36, 60, 50, 66, 95, 56, 86, 48, 95, 40, 86], lin(c, 0, 36, 0, 96, ["#14101c", "#221a2e", "#0c0810"]));
-      const antler = (s) => {
-        stroke(c, [48 + s * 4, 22, 48 + s * 18, 6, 48 + s * 30, 2], "#5a4a3a", 3);
-        stroke(c, [48 + s * 12, 12, 48 + s * 10, 2], "#5a4a3a", 2);
-        stroke(c, [48 + s * 22, 5, 48 + s * 26, -2], "#5a4a3a", 2);
-        stroke(c, [48 + s * 18, 6, 48 + s * 32, 12], "#5a4a3a", 2);
-      };
-      antler(-1);
-      antler(1);
-      ell(c, 48, 28, 9, 12, lin(c, 0, 16, 0, 40, ["#d8d0bc", "#8a8070"]));
-      poly(c, [43, 34, 53, 34, 51, 40, 45, 40], "#1a1010");
-      poly(c, [36, 50, 18, 62, 10, 80, 16, 78, 22, 66, 38, 58], "#1a1424");
-      poly(c, [60, 50, 78, 62, 86, 80, 80, 78, 74, 66, 58, 58], "#1a1424");
-      stroke(c, [84, 30, 84, 95], "#3a2a1a", 3);
-      curve(c, [84, 30, 92, 22, 86, 16], "#3a2a1a", 3);
-    }, (c) => eyes(c, 48, 27, 4, 2.2));
-  }
-  function widow() {
-    return sculpt(96, 96, (c) => {
-      poly(c, [20, 95, 34, 44, 48, 30, 62, 44, 76, 95], lin(c, 20, 0, 76, 0, ["#0c0810", "#2a1a34", "#0c0810"]));
-      for (let i = 0; i < 8; i++) poly(c, [20 + i * 7, 95, 23 + i * 7, 86, 27 + i * 7, 95], "#3a2448");
-      ell(c, 48, 22, 9, 12, lin(c, 0, 10, 0, 34, ["#e8e0e0", "#9a8a90"]));
-      poly(c, [36, 14, 48, 2, 60, 14, 62, 48, 56, 30, 40, 30, 34, 48], "rgba(20,12,26,0.85)");
-      poly(c, [40, 26, 56, 26, 55, 30, 41, 30], "#3a0a10");
-      poly(c, [36, 46, 16, 56, 4, 80, 8, 82, 20, 60, 38, 54], "#1e1426");
-      poly(c, [60, 46, 80, 56, 92, 80, 88, 82, 76, 60, 58, 54], "#1e1426");
-      for (let i = 0; i < 4; i++) {
-        stroke(c, [5 + i * 2, 81, 2 + i * 2, 90], "#d8ccd0", 1);
-        stroke(c, [86 + i * 2, 81, 88 + i * 2, 90], "#d8ccd0", 1);
-      }
-    }, (c) => eyes(c, 48, 21, 3.5, 1.8));
-  }
-  function waiter() {
-    return sculpt(96, 96, (c) => {
-      for (let i = 0; i < 9; i++) curve(c, [10 + i * 10, 70, i * 11 - 4, 96, 6 + i * 10, 95], "#2a0e24", 4);
-      ell(c, 48, 56, 44, 34, rad(c, 40, 40, 50, ["#3a1430", "#200a1c", "#0a0410"]));
-      ell(c, 48, 66, 28, 12, "#050104");
-      for (let i = 0; i < 12; i++) {
-        poly(c, [22 + i * 4.5, 56, 24 + i * 4.5, 63, 26 + i * 4.5, 56], "#e8dcc0");
-        poly(c, [24 + i * 4.2, 77, 26 + i * 4.2, 70, 28 + i * 4.2, 77], "#d8ccb0");
-      }
-    }, (c) => {
-      for (const [x, y, r] of [[30, 38, 4], [66, 38, 4], [48, 30, 3], [18, 52, 2.5], [78, 52, 2.5], [40, 26, 1.8], [58, 26, 1.8]]) {
-        ell(c, x, y, r * 1.3, r, "#ff2a20");
-        ell(c, x, y, r * 0.35, r * 0.8, "#300000");
-      }
-    });
-  }
   function chest(open) {
-    return sculpt(48, 48, (c) => {
-      const wood = lin(c, 0, 20, 0, 46, ["#6a3e1e", "#3a2010"]);
-      c.fillStyle = wood;
-      c.fillRect(6, 24, 36, 22);
-      if (!open) {
-        poly(c, [6, 24, 8, 14, 40, 14, 42, 24], lin(c, 0, 12, 0, 24, ["#7a4a24", "#4a2a14"]));
-      } else {
-        poly(c, [6, 24, 4, 8, 44, 8, 42, 24], "#2a160a");
-        c.fillStyle = "#120804";
-        c.fillRect(8, 22, 32, 4);
+    return bake(56, 48, (c, m) => {
+      c.fillStyle = m("wood", 120);
+      c.fillRect(6, 22, 44, 24);
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = m("wood", 120, -0.2);
+        c.fillRect(6, 29 + i * 6, 44, 1);
       }
-      c.fillStyle = "#3a3a44";
-      for (const x of [10, 36]) c.fillRect(x, open ? 8 : 14, 3, 32 + (open ? 6 : 0));
-      c.fillStyle = "#c89a3a";
-      c.fillRect(22, 26, 5, 6);
-    }, open ? (c) => {
-      c.fillStyle = "rgba(240,190,80,1)";
-      c.fillRect(10, 21, 28, 2);
-    } : null);
+      if (!open) {
+        poly(c, [6, 22, 9, 10, 47, 10, 50, 22], m("wood", 130, 0.1));
+        c.fillStyle = m("iron", 140);
+        c.fillRect(6, 21, 44, 3);
+      } else {
+        poly(c, [6, 22, 4, 2, 52, 2, 50, 22], m("wood", 100, -0.15));
+        c.fillStyle = m("void", 110);
+        c.fillRect(8, 18, 40, 6);
+        c.fillStyle = m.e("#ffc23a");
+        c.fillRect(12, 19, 32, 2);
+        c.fillStyle = m.e("#fff0a0");
+        c.fillRect(18, 19, 6, 1);
+        c.fillRect(32, 19, 4, 1);
+      }
+      for (const x of [11, 42]) {
+        c.fillStyle = m("iron", 150);
+        c.fillRect(x, open ? 2 : 10, 4, (open ? 20 : 12) + 24);
+      }
+      c.fillStyle = m("gold", 170);
+      c.fillRect(25, 24, 7, 8);
+      c.fillStyle = m("void", 175);
+      c.fillRect(28, 27, 1, 3);
+    }, { round: 4 });
   }
   function key(col) {
-    return sculpt(24, 24, (c) => {
-      ell(c, 7, 12, 5, 5, col);
-      ell(c, 7, 12, 2, 2, "rgba(0,0,0,1)");
-      c.clearRect(6, 11, 2, 2);
-      c.fillStyle = col;
-      c.fillRect(11, 11, 11, 3);
-      c.fillRect(17, 14, 2, 4);
-      c.fillRect(20, 14, 2, 3);
-    });
+    return bake(24, 24, (c, m) => {
+      ell(c, 7, 12, 5.5, 5.5, m(col, 150));
+      ell(c, 7, 12, 2.2, 2.2, m("void", 160));
+      c.fillStyle = m(col, 150);
+      c.fillRect(11, 11, 12, 3);
+      c.fillRect(18, 14, 2, 5);
+      c.fillRect(21, 14, 2, 3);
+      c.fillStyle = m.e(col === "gold" ? "#fff0a0" : "#ffffff");
+      c.fillRect(4, 9, 1, 1);
+    }, { round: 2 });
   }
   function ammo() {
-    return sculpt(32, 32, (c) => {
-      c.fillStyle = "#4a3420";
-      c.fillRect(6, 16, 20, 12);
-      c.fillStyle = "#6a4a2a";
-      c.fillRect(6, 14, 20, 3);
+    return bake(32, 32, (c, m) => {
       for (let i = 0; i < 4; i++) {
-        c.fillStyle = "#c89a3a";
-        c.fillRect(8 + i * 5, 8, 3, 8);
-        ell(c, 9.5 + i * 5, 8, 1.5, 2, "#9a7a5a");
+        c.fillStyle = m("gold", 120);
+        c.fillRect(7 + i * 5, 8, 4, 10);
+        ell(c, 9 + i * 5, 8, 2, 2.5, m("iron", 125, 0.1));
       }
-    });
-  }
-  function medkit() {
-    return sculpt(32, 32, (c) => {
-      c.fillStyle = lin(c, 0, 12, 0, 28, ["#c8c0b0", "#8a8070"]);
-      c.fillRect(5, 12, 22, 16);
-      c.fillStyle = "#3a3a44";
-      c.fillRect(13, 9, 6, 3);
-      c.fillStyle = "#a01820";
-      c.fillRect(14, 15, 4, 10);
-      c.fillRect(11, 18, 10, 4);
-    });
-  }
-  function cartridges() {
-    return sculpt(32, 32, (c) => {
-      for (let i = 0; i < 3; i++) {
-        c.fillStyle = "#b8b8c8";
-        c.fillRect(8 + i * 6, 10, 4, 16);
-        ell(c, 10 + i * 6, 10, 2, 3, "#e8e8f0");
-      }
-    });
-  }
-  function longGun(barrel, stock, twin) {
-    return sculpt(48, 24, (c) => {
-      poly(c, [4, 14, 20, 11, 22, 17, 6, 20], lin(c, 0, 11, 0, 20, [stock, "#2a160a"]));
-      c.fillStyle = barrel;
-      c.fillRect(20, 10, 26, 3);
-      if (twin) c.fillRect(20, 13, 26, 2);
-      c.fillStyle = "#3a3e48";
-      c.fillRect(20, 12, 6, 6);
-    });
+      c.fillStyle = m("leather", 150);
+      c.fillRect(5, 16, 22, 12);
+      c.fillStyle = m("leather", 155, 0.15);
+      c.fillRect(5, 14, 22, 3);
+      c.fillStyle = m("gold", 160);
+      c.fillRect(14, 19, 4, 3);
+    }, { round: 3 });
   }
   function shells() {
-    return sculpt(32, 32, (c) => {
+    return bake(32, 32, (c, m) => {
       for (let i = 0; i < 4; i++) {
-        c.fillStyle = "#a01818";
-        c.fillRect(6 + i * 6, 12, 5, 12);
-        c.fillStyle = "#c89a3a";
-        c.fillRect(6 + i * 6, 22, 5, 4);
+        c.fillStyle = m("crimson", 130 + i);
+        c.fillRect(5 + i * 6, 10, 5, 13);
+        c.fillStyle = m("gold", 140 + i);
+        c.fillRect(5 + i * 6, 22, 5, 5);
       }
-    });
+    }, { round: 2 });
+  }
+  function medkit() {
+    return bake(32, 32, (c, m) => {
+      c.fillStyle = m("pale", 120);
+      c.fillRect(4, 11, 24, 17);
+      c.fillStyle = m("iron", 130);
+      c.fillRect(12, 7, 8, 4);
+      c.fillStyle = m.e("#e8242e");
+      c.fillRect(14, 14, 4, 11);
+      c.fillRect(10, 18, 12, 3);
+    }, { round: 3 });
+  }
+  function cartridges() {
+    return bake(32, 32, (c, m) => {
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = m("iron", 130 + i * 4);
+        c.fillRect(8 + i * 6, 10, 4, 16);
+        ell(c, 10 + i * 6, 10, 2, 3, m("gold", 140 + i * 4));
+      }
+    }, { round: 2 });
+  }
+  function longGun(twin) {
+    return bake(48, 24, (c, m) => {
+      poly(c, [3, 14, 20, 11, 22, 18, 5, 21], m("wood", 120));
+      c.fillStyle = m("iron", 140);
+      c.fillRect(20, 9, 26, 3);
+      if (twin) {
+        c.fillStyle = m("iron", 142, -0.1);
+        c.fillRect(20, 12, 26, 3);
+      }
+      c.fillStyle = m("iron", 150, -0.1);
+      c.fillRect(19, 11, 7, 7);
+      c.fillStyle = m("gold", 155);
+      c.fillRect(22, 17, 2, 3);
+    }, { round: 2 });
   }
   function page(col) {
-    return sculpt(32, 32, (c) => {
-      poly(c, [6, 6, 26, 4, 27, 28, 7, 28], lin(c, 0, 4, 0, 28, ["#d8ccb0", "#9a8a6a"]));
-      c.fillStyle = "#5a4a3a";
-      for (let i = 0; i < 4; i++) c.fillRect(9, 8 + i * 3, 14 - i % 2 * 4, 1);
-    }, (c) => {
-      ell(c, 17, 21, 4, 4, col);
-      ell(c, 17, 21, 1.5, 1.5, "#ffffff");
-    });
+    return bake(32, 32, (c, m) => {
+      poly(c, [5, 6, 26, 3, 28, 28, 7, 29], m("wax", 120));
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = m("wax", 125, -0.35);
+        c.fillRect(9, 8 + i * 3, 14 - i % 2 * 4, 1);
+      }
+      ell(c, 17, 21, 5, 5, m.e(col));
+      ell(c, 17, 21, 2, 2, m.e("#ffffff"));
+    }, { round: 3 });
   }
   function grave() {
-    return sculpt(48, 48, (c) => {
-      poly(c, [12, 47, 12, 16, 24, 8, 36, 16, 36, 47], lin(c, 12, 0, 36, 0, ["#4a4a5e", "#2a2a3a"]));
-      c.fillStyle = "#1a1a26";
+    return bake(48, 48, (c, m) => {
+      poly(c, [12, 47, 12, 16, 24, 7, 36, 16, 36, 47], m("stone", 120));
+      c.fillStyle = m("stone", 125, -0.3);
       c.fillRect(18, 22, 12, 2);
-      c.fillRect(23, 17, 2, 12);
-      for (let i = 0; i < 6; i++) poly(c, [10 + i * 5, 48, 12 + i * 5, 40 + i % 3 * 2, 14 + i * 5, 48], "#1c2a22");
+      c.fillRect(23, 17, 2, 13);
+      for (let i = 0; i < 7; i++) poly(c, [8 + i * 5, 48, 10 + i * 5, 39 + i % 3 * 2, 12 + i * 5, 48], m("moss", 150));
     });
   }
   function stump() {
-    return sculpt(48, 48, (c) => {
-      poly(c, [12, 47, 16, 26, 14, 14, 20, 22, 24, 10, 28, 22, 34, 16, 32, 28, 36, 47], lin(c, 12, 0, 36, 0, ["#1a1420", "#3a3044", "#1a1420"]));
-      curve(c, [16, 26, 6, 20, 4, 10], "#2a2232", 2);
-      curve(c, [32, 28, 42, 22, 44, 14], "#2a2232", 2);
+    return bake(48, 48, (c, m) => {
+      poly(c, [12, 47, 15, 26, 13, 14, 20, 21, 24, 9, 28, 21, 35, 15, 33, 28, 36, 47], m("wood", 120, -0.1));
+      curve(c, [16, 28, 6, 22, 4, 12], m("wood", 110), 3);
+      curve(c, [32, 30, 42, 24, 44, 16], m("wood", 110), 3);
+      ell(c, 30, 34, 5, 2.5, m.e("#5ae0c8"));
     });
   }
   function bones() {
-    return sculpt(32, 32, (c) => {
-      ell(c, 12, 22, 6, 5, "#d8d0b8");
-      ell(c, 10, 22, 1.5, 1.5, "#100808");
-      ell(c, 14, 22, 1.5, 1.5, "#100808");
-      stroke(c, [16, 28, 28, 24], "#c8c0a8", 2);
-      stroke(c, [4, 29, 18, 30], "#c8c0a8", 2);
-    });
+    return bake(32, 32, (c, m) => {
+      stroke(c, [16, 28, 29, 24], m("bone", 100), 3);
+      stroke(c, [3, 29, 18, 30], m("bone", 102), 3);
+      ell(c, 12, 22, 6, 5, m("bone", 140));
+      ell(c, 10, 22, 1.5, 1.5, m("void", 150));
+      ell(c, 14, 22, 1.5, 1.5, m("void", 150));
+    }, { round: 3 });
   }
   function candles() {
-    return sculpt(32, 64, (c) => {
-      c.fillStyle = "#5a3a18";
-      c.fillRect(15, 20, 2, 44);
-      c.fillRect(8, 60, 16, 3);
-      c.fillRect(6, 20, 20, 2);
-      for (const x of [6, 15, 24]) {
-        c.fillStyle = "#d8d0c0";
-        c.fillRect(x, 12, 3, 8);
+    return bake(32, 64, (c, m) => {
+      c.fillStyle = m("gold", 120);
+      c.fillRect(15, 20, 3, 44);
+      c.fillRect(8, 60, 17, 3);
+      c.fillRect(5, 20, 23, 3);
+      for (const x of [5, 15, 25]) {
+        c.fillStyle = m("wax", 140);
+        c.fillRect(x, 11, 4, 9);
       }
-    }, (c) => {
-      for (const x of [7.5, 16.5, 25.5]) {
-        ell(c, x, 9, 1.8, 3, "#ffb040");
-        ell(c, x, 10, 0.8, 1.5, "#fff0c0");
+      for (const x of [7, 17, 27]) {
+        ell(c, x, 7, 2, 3.5, m.f("#ffb040"));
+        c.fillStyle = m.f("#fff0c0");
+        c.fillRect(x - 1, 7, 1, 2);
       }
-    });
+    }, { round: 3 });
   }
   function armchair() {
-    return sculpt(48, 48, (c) => {
-      c.fillStyle = lin(c, 0, 8, 0, 46, ["#5a1a2a", "#2a0a14"]);
-      c.fillRect(10, 8, 28, 26);
-      c.fillStyle = "#4a1422";
-      c.fillRect(6, 24, 36, 14);
-      c.fillStyle = "#6a2232";
-      c.fillRect(6, 22, 7, 16);
-      c.fillRect(35, 22, 7, 16);
-      c.fillStyle = "#2a160a";
-      c.fillRect(8, 38, 3, 9);
-      c.fillRect(37, 38, 3, 9);
+    return bake(48, 48, (c, m) => {
+      c.fillStyle = m("velvet", 100);
+      c.fillRect(10, 6, 28, 28);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) ell(c, 17 + i * 7, 14 + j * 8, 1, 1, m("gold", 105));
+      c.fillStyle = m("velvet", 130);
+      c.fillRect(7, 26, 34, 12);
+      c.fillStyle = m("velvet", 150, 0.05);
+      c.fillRect(4, 20, 8, 18);
+      c.fillRect(36, 20, 8, 18);
+      c.fillStyle = m("wood", 140);
+      c.fillRect(7, 38, 3, 9);
+      c.fillRect(38, 38, 3, 9);
     });
   }
   function clock() {
-    return sculpt(32, 64, (c) => {
-      c.fillStyle = lin(c, 8, 0, 24, 0, ["#2a160a", "#4a2a14", "#2a160a"]);
-      c.fillRect(8, 4, 16, 60);
-      ell(c, 16, 14, 6, 6, "#c8c0a8");
-      stroke(c, [16, 14, 16, 10], "#100808", 1);
-      stroke(c, [16, 14, 19, 15], "#100808", 1);
-      c.fillStyle = "#100808";
-      c.fillRect(12, 26, 8, 28);
-      ell(c, 16, 46, 3, 3, "#c89a3a");
+    return bake(32, 64, (c, m) => {
+      c.fillStyle = m("wood", 120);
+      c.fillRect(8, 6, 16, 58);
+      poly(c, [6, 8, 16, 0, 26, 8], m("wood", 125, 0.1));
+      ell(c, 16, 16, 6, 6, m("wax", 140));
+      stroke(c, [16, 16, 16, 12], m("ink", 150), 1);
+      stroke(c, [16, 16, 19, 17], m("ink", 150), 1);
+      c.fillStyle = m("void", 130);
+      c.fillRect(12, 28, 8, 26);
+      ell(c, 16, 46, 3, 3, m("gold", 140));
     });
   }
   function lamp() {
-    return sculpt(32, 64, (c) => {
-      c.fillStyle = "#1a1a22";
+    return bake(32, 64, (c, m) => {
+      c.fillStyle = m("iron", 120);
       c.fillRect(15, 22, 3, 42);
-      c.fillRect(11, 61, 11, 3);
-      c.fillStyle = "#2a2a34";
+      c.fillRect(10, 61, 13, 3);
+      c.fillStyle = m.f("#ffc060");
+      c.fillRect(12, 10, 9, 12);
+      c.fillStyle = m.f("#fff0c0");
+      c.fillRect(15, 13, 3, 5);
+      c.fillStyle = m("iron", 140);
       c.fillRect(10, 8, 13, 3);
       c.fillRect(10, 22, 13, 2);
       c.fillRect(10, 8, 2, 16);
       c.fillRect(21, 8, 2, 16);
-      poly(c, [9, 8, 16, 2, 24, 8], "#2a2a34");
-    }, (c) => {
-      c.fillStyle = "#ffc060";
-      c.fillRect(12, 11, 9, 11);
-      ell(c, 16.5, 16, 2, 3, "#fff0c0");
+      poly(c, [9, 8, 16, 2, 24, 8], m("iron", 145));
     });
   }
   function brazier() {
-    return sculpt(32, 64, (c) => {
-      c.fillStyle = "#2a2a34";
+    return bake(32, 64, (c, m) => {
+      c.fillStyle = m("iron", 120);
       c.fillRect(15, 34, 3, 30);
       c.fillRect(9, 61, 15, 3);
-      poly(c, [6, 26, 26, 26, 22, 36, 10, 36], "#3a3a46");
-    }, (c) => {
-      poly(c, [8, 27, 12, 12, 15, 20, 17, 6, 20, 18, 22, 14, 24, 27], "#ff7020");
-      poly(c, [11, 27, 14, 18, 17, 22, 19, 14, 21, 27], "#ffd060");
+      poly(c, [6, 26, 26, 26, 22, 36, 10, 36], m("iron", 140));
+      poly(c, [8, 27, 12, 12, 15, 20, 17, 5, 20, 18, 22, 13, 24, 27], m.f("#ff7020"));
+      poly(c, [11, 27, 14, 18, 17, 22, 19, 14, 21, 27], m.f("#ffd060"));
     });
   }
+  function log2() {
+    return bake(72, 28, (c, m) => {
+      ell(c, 36, 17, 32, 9, m("wood", 120, -0.05));
+      for (let i = 0; i < 5; i++) stroke(c, [10 + i * 12, 11, 16 + i * 12, 22], m("wood", 120, -0.25), 1);
+      ell(c, 66, 17, 5, 8, m("wood", 150, 0.2));
+      ell(c, 66, 17, 2.5, 4, m("wood", 152, -0.1));
+      for (const [x, w] of [[20, 10], [44, 8]]) ell(c, x, 10, w, 2.5, m("moss", 160));
+      ell(c, 30, 20, 3, 2, m.e("#5ae0c8"));
+      ell(c, 50, 22, 2, 1.5, m.e("#5ae0c8"));
+    });
+  }
+  function table() {
+    return bake(64, 40, (c, m) => {
+      c.fillStyle = m("wood", 100);
+      c.fillRect(8, 14, 4, 26);
+      c.fillRect(52, 14, 4, 26);
+      poly(c, [2, 10, 62, 10, 60, 16, 4, 16], m("wood", 130, 0.1));
+      c.fillStyle = m("wood", 135, -0.15);
+      c.fillRect(4, 16, 56, 3);
+      c.fillStyle = m("wood", 140);
+      c.fillRect(14, 16, 4, 24);
+      c.fillRect(46, 16, 4, 24);
+      c.fillStyle = m("wax", 150);
+      c.fillRect(42, 3, 3, 7);
+      ell(c, 43.5, 1.5, 1.5, 2, m.f("#ffc060"));
+      poly(c, [14, 10, 18, 4, 28, 4, 30, 10], m("glass", 150));
+      c.fillStyle = m("paper", 152);
+      c.fillRect(34, 8, 6, 2);
+    }, { round: 3 });
+  }
+  function sarcophagus() {
+    return bake(72, 40, (c, m) => {
+      poly(c, [4, 16, 68, 16, 66, 40, 6, 40], m("stone", 110));
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = m("stone", 112, -0.25);
+        c.fillRect(10 + i * 15, 22, 10, 12);
+      }
+      poly(c, [2, 12, 70, 12, 68, 18, 4, 18], m("stone", 130, 0.1));
+      ell(c, 36, 10, 26, 5, m("marble", 150));
+      ell(c, 12, 9, 5, 4, m("marble", 155, 0.1));
+      stroke(c, [26, 7, 32, 9, 26, 11], m("marble", 160, -0.1), 1);
+      stroke(c, [40, 5, 54, 5], m("moss", 165), 1);
+    }, { round: 4 });
+  }
+  function statue() {
+    return bake(48, 96, (c, m) => {
+      c.fillStyle = m("stone", 100);
+      c.fillRect(8, 78, 32, 18);
+      c.fillStyle = m("stone", 105, 0.1);
+      c.fillRect(6, 76, 36, 4);
+      poly(c, [24, 14, 34, 24, 36, 50, 38, 76, 10, 76, 12, 50, 14, 24], m("marble", 130));
+      for (let i = 0; i < 3; i++) stroke(c, [18 + i * 6, 40, 16 + i * 7, 74], m("marble", 130, -0.2), 1);
+      ell(c, 24, 12, 7, 8, m("marble", 150, 0.05));
+      poly(c, [16, 8, 24, 0, 32, 8, 30, 12, 18, 12], m("marble", 152, -0.1));
+      stroke(c, [14, 26, 6, 40, 4, 22], m("marble", 160), 4);
+      ell(c, 21, 12, 1.5, 1.5, m("void", 170));
+      ell(c, 27, 12, 1.5, 1.5, m("void", 170));
+      for (const [x, y] of [[30, 30], [20, 56], [34, 66]]) {
+        c.fillStyle = m("moss", 175);
+        c.fillRect(x, y, 3, 4);
+      }
+    });
+  }
+  function bookcase() {
+    return bake(64, 80, (c, m) => {
+      c.fillStyle = m("wood", 100);
+      c.fillRect(2, 2, 60, 78);
+      c.fillStyle = m("void", 105);
+      c.fillRect(6, 6, 52, 70);
+      const cols = ["velvet", "robe", "leather", "moss", "crimson", "cloth", "gold"];
+      for (let s = 0; s < 4; s++) {
+        let x = 7;
+        for (let i = 0; x < 56; i++) {
+          const bw = 3 + (s * 7 + i * 3) % 4, bh = 12 + (s + i * 5) % 5;
+          if (x + bw > 57) break;
+          c.fillStyle = m(cols[(s * 3 + i) % 7], 120 + i % 3 * 4);
+          c.fillRect(x, 6 + s * 18 + 16 - bh, bw, bh);
+          x += bw + (i % 5 === 3 ? 2 : 0);
+        }
+        c.fillStyle = m("wood", 140);
+        c.fillRect(4, 22 + s * 18, 56, 3);
+      }
+      c.fillStyle = m("wood", 145, 0.1);
+      c.fillRect(0, 0, 64, 4);
+      c.fillRect(0, 0, 4, 80);
+      c.fillRect(60, 0, 4, 80);
+    }, { round: 3 });
+  }
+  function pew() {
+    return bake(72, 40, (c, m) => {
+      c.fillStyle = m("wood", 100);
+      c.fillRect(4, 2, 64, 16);
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = m("wood", 102, -0.2);
+        c.fillRect(4, 6 + i * 4, 64, 1);
+      }
+      c.fillStyle = m("wood", 130, 0.05);
+      c.fillRect(2, 18, 68, 6);
+      c.fillStyle = m("wood", 140);
+      c.fillRect(4, 24, 5, 16);
+      c.fillRect(63, 24, 5, 16);
+      c.fillRect(2, 0, 7, 26);
+      c.fillRect(63, 0, 7, 26);
+      ell(c, 5.5, 2, 3.5, 3, m("wood", 150, 0.15));
+      ell(c, 66.5, 2, 3.5, 3, m("wood", 150, 0.15));
+    }, { round: 3 });
+  }
+  function altar() {
+    return bake(64, 48, (c, m) => {
+      c.fillStyle = m("stone", 110);
+      c.fillRect(6, 18, 52, 30);
+      poly(c, [2, 14, 62, 14, 60, 20, 4, 20], m("stone", 130, 0.1));
+      c.fillStyle = m("velvet", 140);
+      c.fillRect(20, 14, 24, 30);
+      c.fillStyle = m("gold", 145);
+      c.fillRect(20, 40, 24, 3);
+      ell(c, 32, 28, 5, 5, m.e("#ff3a2a"));
+      ell(c, 32, 28, 2, 2, m.e("#ffd0a0"));
+      for (const x of [9, 15, 49, 55]) {
+        c.fillStyle = m("wax", 150);
+        c.fillRect(x, 6, 3, 8);
+        ell(c, x + 1.5, 4, 1.5, 2.5, m.f("#ffb040"));
+      }
+      c.fillStyle = m("crimson", 135);
+      c.fillRect(8, 20, 3, 18);
+      c.fillRect(52, 22, 2, 12);
+    }, { round: 4 });
+  }
+  function tombstone() {
+    return bake(40, 48, (c, m) => {
+      poly(c, [6, 48, 6, 14, 20, 4, 34, 14, 34, 48], m("stone", 120));
+      ell(c, 20, 14, 14, 10, m("stone", 120));
+      c.fillStyle = m("stone", 125, -0.3);
+      c.fillRect(12, 20, 16, 1);
+      c.fillRect(12, 24, 12, 1);
+      c.fillRect(12, 28, 14, 1);
+      poly(c, [6, 30, 12, 26, 14, 34, 8, 40], m("moss", 140));
+      for (let i = 0; i < 6; i++) poly(c, [3 + i * 6, 48, 5 + i * 6, 41, 7 + i * 6, 48], m("moss", 150));
+    });
+  }
+  function barrel() {
+    return bake(36, 44, (c, m) => {
+      ell(c, 18, 22, 15, 21, m("wood", 120));
+      for (let i = 0; i < 5; i++) stroke(c, [8 + i * 5, 4, 7 + i * 5.5, 40], m("wood", 120, -0.2), 1);
+      for (const y of [8, 36]) {
+        c.fillStyle = m("iron", 140);
+        c.fillRect(3, y, 30, 3);
+      }
+      ell(c, 18, 3, 12, 3, m("wood", 150, 0.15));
+    }, { round: 5 });
+  }
+  function cage() {
+    return bake(56, 80, (c, m) => {
+      stroke(c, [28, 0, 28, 8], m("iron", 100), 2);
+      ell(c, 28, 74, 24, 5, m("iron", 110));
+      ell(c, 28, 12, 22, 5, m("iron", 110));
+      stroke(c, [24, 60, 20, 72], m("bone", 100), 3);
+      ell(c, 30, 64, 6, 5, m("bone", 104));
+      ell(c, 28, 69, 4, 4, m("bone", 106));
+      ell(c, 26, 69, 1, 1, m("void", 108));
+      ell(c, 30, 69, 1, 1, m("void", 108));
+      for (let i = 0; i < 7; i++) {
+        const x = 6 + i * 7.3;
+        stroke(c, [x, 12, x, 74], m("iron", 150 + i % 2 * 6), 2);
+      }
+      c.fillStyle = m("iron", 160);
+      c.fillRect(4, 36, 48, 2);
+    }, { round: 2 });
+  }
+  function enemyFrame(spr, a, t, phase = 0) {
+    const F = spr.frames;
+    if (!F) return spr.img;
+    if (a.die > 0 || a.dead) {
+      const d = F.death;
+      return d[Math.min(d.length - 1, Math.floor((a.die || 1) * d.length))];
+    }
+    if (a.hurt > 0) return F.hurt[0];
+    if (a.summon > 0 && F.summon) return F.summon[0];
+    if (a.atk > 0) {
+      const k = F.attack;
+      return a.atk > 0.6 ? k[0] : k[Math.min(k.length - 1, 1 + (a.atk < 0.25 && k.length > 2 ? 1 : 0))];
+    }
+    if (a.walking) return F.walk[(t / 90 | 0) & 3];
+    return F.idle[((t + phase * 137) / 520 | 0) & 1];
+  }
   function buildSprites() {
-    return {
-      ghoul: { img: ghoul(), h: 0.82 },
-      hound: { img: hound(), h: 0.72 },
-      cultist: { img: cultist(), h: 0.86 },
-      shade: { img: shade2(), h: 0.9 },
-      servant: { img: servant(), h: 0.88 },
-      drowned: { img: drowned(), h: 0.9 },
-      mass: { img: mass(), h: 0.75 },
-      priest: { img: priest(), h: 0.92 },
-      stag: { img: stag(), h: 1.35 },
-      widow: { img: widow(), h: 1.3 },
-      waiter: { img: waiter(), h: 1.2 },
+    const jobs = [];
+    const enemy = (look, h) => {
+      const r = bakeEnemyFirst(look);
+      jobs.push(...r.jobs);
+      return { img: r.img, h, frames: r.frames, eye: ROLE_EYE[r.role], w: r.img.w };
+    };
+    const SPR = {
+      ghoul: enemy("ghoul", 0.86),
+      hound: enemy("hound", 0.6),
+      cultist: enemy("cultist", 0.92),
+      shade: enemy("shade", 0.95),
+      servant: enemy("servant", 0.92),
+      drowned: enemy("drowned", 0.94),
+      mass: enemy("mass", 0.72),
+      priest: enemy("priest", 0.98),
+      stag: enemy("stag", 1.4),
+      widow: enemy("widow", 1.4),
+      waiter: enemy("waiter", 1.3),
       chest: { img: chest(false), h: 0.42 },
       chestOpen: { img: chest(true), h: 0.42 },
-      keyBrass: { img: key("#e0b040"), h: 0.2 },
-      keyBone: { img: key("#e8e0cc"), h: 0.2 },
+      keyBrass: { img: key("gold"), h: 0.2 },
+      keyBone: { img: key("bone"), h: 0.2 },
       bullets: { img: ammo(), h: 0.28 },
       shells: { img: shells(), h: 0.26 },
-      shotgun: { img: longGun("#5a5e6a", "#6a3a1a", true), h: 0.22 },
-      rifle: { img: longGun("#8a8e9a", "#5a3014", false), h: 0.22 },
+      shotgun: { img: longGun(true), h: 0.22 },
+      rifle: { img: longGun(false), h: 0.22 },
       banish: { img: page("#a0ff90"), h: 0.3 },
       flame: { img: page("#ff5020"), h: 0.3 },
       leech: { img: page("#ff2040"), h: 0.3 },
@@ -2543,172 +3650,755 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       bones: { img: bones(), h: 0.25 },
       candles: { img: candles(), h: 0.75, light: [1, 0.6, 0.25] },
       armchair: { img: armchair(), h: 0.5 },
-      clock: { img: clock(), h: 0.95 },
+      clock: { img: clock(), h: 0.8 },
       brazier: { img: brazier(), h: 0.7, light: [1.1, 0.5, 0.18] },
-      lamp: { img: lamp(), h: 0.8, light: [0.9, 0.62, 0.3] }
+      lamp: { img: lamp(), h: 0.8, light: [0.9, 0.62, 0.3] },
+      // solid props placed by the level designer (blocking, see-through)
+      log: { img: log2(), h: 0.3, prop: 1 },
+      table: { img: table(), h: 0.45, prop: 1 },
+      sarcophagus: { img: sarcophagus(), h: 0.5, prop: 1 },
+      statue: { img: statue(), h: 1.15, prop: 1 },
+      bookcase: { img: bookcase(), h: 1, prop: 1 },
+      pew: { img: pew(), h: 0.45, prop: 1 },
+      altar: { img: altar(), h: 0.55, prop: 1, light: [1, 0.45, 0.2], lightR: 3.5 },
+      tombstone: { img: tombstone(), h: 0.6, prop: 1 },
+      barrel: { img: barrel(), h: 0.5, prop: 1 },
+      cage: { img: cage(), h: 0.95, prop: 1 }
     };
+    const step2 = () => {
+      const t0 = performance.now();
+      while (jobs.length && performance.now() - t0 < 8) jobs.shift()();
+      if (jobs.length) setTimeout(step2, 0);
+    };
+    setTimeout(step2, 30);
+    Object.defineProperty(SPR, "pending", { get: () => jobs.length });
+    Object.defineProperty(SPR, "finish", { value: () => {
+      while (jobs.length) jobs.shift()();
+    } });
+    return SPR;
+  }
+
+  // src/gfx/realm.js
+  var LOOK = {
+    forest: { fog: [34, 28, 74], fog2: [16, 12, 38], fogDist: 9, ambient: [0.46, 0.46, 0.66], rim: [138, 176, 255], floorLight: 0.16, ichor: "#6aff3a", exitLight: [1.1, 0.15, 0.1] },
+    mansion: { fog: [46, 16, 32], fog2: [20, 6, 14], fogDist: 8, ambient: [0.4, 0.29, 0.34], rim: [106, 224, 255], floorLight: 0.16, ichor: "#6ae0ff", exitLight: [1.1, 0.35, 0.12] },
+    crypt: { fog: [16, 34, 36], fog2: [6, 12, 14], fogDist: 7, ambient: [0.3, 0.34, 0.34], rim: [255, 176, 96], floorLight: 0.16, ichor: "#ff9a3a", exitLight: [1.1, 0.15, 0.1] }
+  };
+  var LANTERN = [0.95, 0.76, 0.52];
+  var LANTERN_R = 7;
+  var STAIN_PAL = ["#ffffff", "#c03030", "#902028", "#701820", "#60c050", "#60a0e0", "#e09040", "#9060c0"];
+  function buildRealmGfx(L, realmId, SPR) {
+    const t0 = performance.now();
+    const look = LOOK[realmId] || LOOK.crypt;
+    const tex2 = realmTextures(realmId);
+    const sources = [];
+    const add = (list, flick) => {
+      for (const d of list || []) {
+        const s = SPR[d.kind];
+        if (s && s.light) sources.push({ x: d.x + 0.5, y: d.y + 0.5, c: s.light, r: s.lightR || 4.5, flicker: flick && s.flicker !== false });
+      }
+    };
+    add(L.decos, true);
+    add(L.props, true);
+    sources.push({ x: L.exit.x + 0.5, y: L.exit.y + 0.5, c: look.exitLight, r: 3, tile: [L.exit.x, L.exit.y] });
+    for (const s of wallLights(L, tex2)) sources.push(s);
+    const opaque2 = (x, y) => {
+      if (x < 0 || y < 0 || x >= L.w || y >= L.h) return true;
+      const t = L.tiles[y * L.w + x];
+      return t === T.WALL || t === T.EXIT || isDoorTile(t);
+    };
+    const { lm, lmF, lmS } = buildLightMap(L, sources, opaque2);
+    const nf = (tex2.floors || [tex2.floor]).length, floorMap = new Uint8Array(L.w * L.h);
+    if (L.roomOf && nf > 1) for (let i = 0; i < floorMap.length; i++) {
+      const r = L.roomOf[i];
+      floorMap[i] = r < 0 ? 0 : (r * 2654435761 >>> 0) % nf;
+    }
+    const stains = { s: 16, data: new Uint8Array(L.w * 16 * L.h * 16), pal: Uint32Array.from(STAIN_PAL, (c) => hex(c)), w: L.w, h: L.h };
+    return { ms: performance.now() - t0, tex: tex2, lm, lmF, lmS, floorMap, stains, look, ambient: look.ambient, fog: look.fog, fog2: look.fog2, fogDist: look.fogDist, rim: look.rim, floorLight: look.floorLight, lantern: LANTERN, lanternR: LANTERN_R };
+  }
+  var STAIN = { blood: 1, bloodDark: 2, gore: 3, ichorGreen: 4, ichorBlue: 5, ichorAmber: 6, ichorViolet: 7 };
+
+  // src/gfx/particles.js
+  var C = (s) => s.split(" ").map((c) => hex(c));
+  var PAL = {
+    blood: C("#8e1a22 #c43a32 #5a0a14 #8e1a22"),
+    gore: C("#5a0a14 #8e1a22 #c43a32 #3a0408"),
+    ichorGreen: C("#1e6a3a #46a050 #9ae070 #0e3a24"),
+    ichorBlue: C("#2a6a8a #4ac0e0 #a0f0ff #1a3a5a"),
+    ichorAmber: C("#a8541a #ff9a3a #ffd080 #5a2a0a"),
+    ichorViolet: C("#4e3272 #6e4a96 #a080d0 #2a1a48"),
+    bone: C("#9a8a68 #cfc29c #f2ead0 #5a4c38"),
+    sparks: C("#fff0c0 #ffd080 #ffa040 #ff7020"),
+    smoke: C("#6a6470 #4a4652 #8a8490 #3a3640"),
+    flame: C("#e0b0ff #b070ff #8a40e0 #4a1a7a"),
+    leech: C("#ff3050 #ff7080 #ffc0c8 #c01030"),
+    banish: C("#a0ff90 #e0ffd0 #60e060 #c0ffb0"),
+    heal: C("#7aff6a #c0ffb0 #40c040 #e0ffe0"),
+    gold: C("#ffc23a #fff0a0 #e0b040 #c8862a"),
+    muzzle: C("#fff6c8 #ffd060 #ffa030 #ff6010"),
+    firefly: C("#c8ff60 #e8ffa0 #a0e040 #c8ff60"),
+    dust: C("#8a7a6a #a89888 #6a5e52 #c8b8a0"),
+    drip: C("#6a8aa0 #8ab0c8 #4a6a80 #a0c8e0")
+  };
+  var KINDS2 = {
+    blood: ["blood", 0, 9, 0.9, 1.6, 14, 1.4, 2.2, 0, "blood"],
+    ichor: ["ichorGreen", 0, 9, 0.9, 1.6, 14, 1.4, 2.2, 0, "ichorGreen"],
+    chunk: ["gore", 0, 9, 1.2, 2.6, 18, 1.8, 3, 1, "gore"],
+    bone: ["bone", 0, 9, 1, 1.8, 5, 1.6, 2.6, 1, 0],
+    sparks: ["sparks", 1, 7, 0.28, 1.2, 8, 2.6, 1.6, 1, 0],
+    smoke: ["smoke", 0, -0.4, 0.75, 2.6, 3, 0.25, 0.3, 0, 0],
+    flame: ["flame", 1, -1.2, 0.6, 2, 30, 0.6, 0.8, 0, 0],
+    leech: ["leech", 1, 0, 0.5, 1.6, 14, 0, 0, 0, 0],
+    banish: ["banish", 1, 0, 0.7, 1.8, 48, 3, 0.1, 0, 0],
+    heal: ["heal", 1, -1, 0.8, 1.4, 14, 0.3, 0.6, 0, 0],
+    gold: ["gold", 1, 6, 0.9, 1.4, 12, 1.2, 2.4, 1, 0],
+    muzzle: ["muzzle", 1, 0, 0.12, 2.2, 6, 1, 0.4, 0, 0],
+    motes: ["dust", 0, 0, 4, 1, 1, 0.08, 0.02, 0, 0]
+  };
+  var PARTICLE_KINDS = Object.keys(KINDS2);
+  function createParticles(MAX = 384) {
+    const x = new Float32Array(MAX), y = new Float32Array(MAX), z = new Float32Array(MAX), vx = new Float32Array(MAX), vy = new Float32Array(MAX), vz = new Float32Array(MAX);
+    const life = new Float32Array(MAX), max = new Float32Array(MAX), size = new Float32Array(MAX), col = new Uint32Array(MAX), kind = new Uint8Array(MAX), flags2 = new Uint8Array(MAX);
+    const tx = new Float32Array(MAX), ty = new Float32Array(MAX);
+    const KL = Object.values(KINDS2), KN = Object.keys(KINDS2);
+    let n = 0, stains = null, realm = "crypt", ichor = "ichorGreen", lit = 0.9, ambT = 0;
+    const lights = [];
+    let seed = 12345;
+    const rnd2 = () => {
+      seed = seed * 1664525 + 1013904223 >>> 0;
+      return seed / 4294967296;
+    };
+    const P = {
+      setRealm(RG, id) {
+        stains = RG.stains;
+        realm = id;
+        n = 0;
+        lights.length = 0;
+        ichor = { forest: "ichorGreen", mansion: "ichorBlue", crypt: "ichorAmber" }[id] || "ichorGreen";
+        lit = Math.min(1.1, Math.max(...RG.ambient) + 0.45);
+      },
+      count: () => n,
+      clear() {
+        n = 0;
+        lights.length = 0;
+      },
+      /** kinds: blood, ichor (realm colour unless opts.pal), chunk, bone, sparks, smoke, flame, leech, banish, heal, gold, muzzle, motes */
+      spawn(k, wx, wy, o = {}) {
+        const ki = KN.indexOf(k);
+        if (ki < 0) return;
+        const K = KL[ki], pal = PAL[o.pal || (k === "ichor" ? ichor : K[0])], cnt = o.n ?? K[5];
+        for (let q = 0; q < cnt; q++) {
+          let i = n;
+          if (n < MAX) n++;
+          else i = rnd2() * MAX | 0;
+          const a = rnd2() * Math.PI * 2, sp = K[6] * (0.4 + rnd2() * 0.8);
+          x[i] = wx + (o.r ? (rnd2() - 0.5) * o.r : 0);
+          y[i] = wy + (o.r ? (rnd2() - 0.5) * o.r : 0);
+          z[i] = (o.z ?? 0.5) + (o.zr ? (rnd2() - 0.5) * o.zr : 0);
+          vx[i] = Math.cos(a) * sp + (o.vx || 0);
+          vy[i] = Math.sin(a) * sp + (o.vy || 0);
+          vz[i] = K[7] * (0.5 + rnd2());
+          if (k === "banish") {
+            vx[i] = Math.cos(q / cnt * Math.PI * 2) * K[6];
+            vy[i] = Math.sin(q / cnt * Math.PI * 2) * K[6];
+            vz[i] = 0;
+            z[i] = 0.05;
+          }
+          if (k === "leech" && o.to) {
+            tx[i] = o.to.x;
+            ty[i] = o.to.y;
+            vx[i] *= 0.3;
+            vy[i] *= 0.3;
+            vz[i] = 0.6 + rnd2();
+          }
+          if (k === "motes") {
+            vz[i] = (rnd2() - 0.5) * 0.1;
+            if (realm === "crypt") {
+              z[i] = 0.98;
+              vz[i] = 0;
+            }
+          }
+          life[i] = max[i] = (o.life ?? K[3]) * (0.7 + rnd2() * 0.6);
+          size[i] = K[4] * (o.size || 1) * (0.8 + rnd2() * 0.4);
+          col[i] = o.col !== void 0 ? o.col : pal[rnd2() * pal.length | 0];
+          kind[i] = ki;
+          flags2[i] = K[1] ? 1 : 0;
+        }
+      },
+      light(wx, wy, r, c, ms = 120) {
+        if (lights.length >= 6) lights.shift();
+        lights.push({ x: wx, y: wy, r, c, ms, t: 0, k: 1 });
+      },
+      lights: () => lights,
+      update(dt, cam) {
+        for (let i = lights.length - 1; i >= 0; i--) {
+          const L = lights[i];
+          L.t += dt * 1e3;
+          L.k = Math.max(0, 1 - L.t / L.ms);
+          if (L.k <= 0) lights.splice(i, 1);
+        }
+        if (cam) {
+          ambT -= dt;
+          let motes = 0;
+          for (let i = 0; i < n; i++) if (KN[kind[i]] === "motes") motes++;
+          if (ambT <= 0 && motes < 14) {
+            ambT = 0.25;
+            const a = cam.ang + (rnd2() - 0.5) * 1.4, d = 1 + rnd2() * 4;
+            const pal = realm === "forest" ? "firefly" : realm === "mansion" ? "dust" : "drip";
+            P.spawn("motes", cam.x + Math.cos(a) * d, cam.y + Math.sin(a) * d, { z: 0.2 + rnd2() * 0.6, pal, n: 1 });
+            if (realm === "forest") flags2[n - 1] = 1;
+          }
+        }
+        for (let i = 0; i < n; i++) {
+          life[i] -= dt;
+          if (life[i] <= 0) {
+            n--;
+            copy(n, i);
+            i--;
+            continue;
+          }
+          const K = KL[kind[i]];
+          if (KN[kind[i]] === "leech") {
+            const dx = tx[i] - x[i], dy = ty[i] - y[i];
+            vx[i] += dx * 12 * dt;
+            vy[i] += dy * 12 * dt;
+            vx[i] *= 0.9;
+            vy[i] *= 0.9;
+            vz[i] -= z[i] * 3 * dt;
+          }
+          if (KN[kind[i]] === "motes" && realm === "forest") {
+            vx[i] += (rnd2() - 0.5) * dt;
+            vy[i] += (rnd2() - 0.5) * dt;
+            vz[i] += (rnd2() - 0.5) * dt * 0.5;
+          }
+          if (KN[kind[i]] === "motes" && realm === "crypt" && rnd2() < dt * 0.6) vz[i] -= 1.5;
+          x[i] += vx[i] * dt;
+          y[i] += vy[i] * dt;
+          z[i] += vz[i] * dt;
+          vz[i] -= K[2] * dt;
+          if (z[i] <= 0.01) {
+            if (K[9] && stains) {
+              stain(x[i], y[i], K[9] === "blood" || K[9] === "gore" ? rnd2() < 0.5 ? STAIN.blood : STAIN.bloodDark : STAIN[K[9] === "ichorGreen" ? ichorStain() : K[9]]);
+              life[i] = 0;
+              continue;
+            }
+            if (K[8]) {
+              z[i] = 0.01;
+              vz[i] = -vz[i] * 0.35;
+              vx[i] *= 0.6;
+              vy[i] *= 0.6;
+              if (Math.abs(vz[i]) < 0.2) {
+                vz[i] = 0;
+                vx[i] *= 0.8;
+                vy[i] *= 0.8;
+              }
+            } else {
+              z[i] = 0.01;
+              vz[i] = 0;
+            }
+          }
+          if (z[i] > 0.99) {
+            z[i] = 0.99;
+            vz[i] = 0;
+          }
+        }
+      },
+      render(V, R2) {
+        const { VW: VW2, VH: VH2, buf: buf2, zbuf, dbuf, projH } = V, { cam, dirX, dirY, plX, plY, inv, horizon, fogAt, fogRR, fogRG, fogRB } = R2;
+        for (let i = 0; i < n; i++) {
+          const rx = x[i] - cam.x, ry = y[i] - cam.y, d = inv * (-plY * rx + plX * ry);
+          if (d < 0.15) continue;
+          const sx = VW2 / 2 * (1 + inv * (dirY * rx - dirX * ry) / d), sy = horizon + projH * (0.5 - z[i]) / d;
+          const fade = life[i] / max[i], em = flags2[i];
+          let s = Math.round(size[i] * 1.6 / d * (KN[kind[i]] === "smoke" ? 1 + (1 - fade) * 2 : KN[kind[i]] === "flame" ? 0.4 + fade * 0.8 : 1));
+          if (s < 1) s = 1;
+          if (s > 6) s = 6;
+          const x0 = Math.round(sx - s / 2), y0 = Math.round(sy - s / 2);
+          if (x0 >= VW2 || y0 >= VH2 || x0 + s <= 0 || y0 + s <= 0) continue;
+          const c = col[i], ff = fogAt(d) * (em ? 0.35 : 1), k = em ? 1 : lit;
+          const r0 = (c & 255) * k, g0 = (c >>> 8 & 255) * k, b0 = (c >>> 16 & 255) * k;
+          const ghost = KN[kind[i]] === "smoke" ? 1 - fade * 0.8 : fade < 0.3 ? 1 - fade / 0.3 : 0;
+          for (let yy = y0 < 0 ? 0 : y0; yy < y0 + s && yy < VH2; yy++) {
+            const fr = fogRR[yy], fg = fogRG[yy], fb = fogRB[yy];
+            const r = r0 + (fr - r0) * ff, g = g0 + (fg - g0) * ff, b = b0 + (fb - b0) * ff;
+            const pc = (4278190080 | (b > 255 ? 255 : b) << 16 | (g > 255 ? 255 : g) << 8 | (r > 255 ? 255 : r)) >>> 0;
+            for (let xx = x0 < 0 ? 0 : x0; xx < x0 + s && xx < VW2; xx++) {
+              if (d >= zbuf[xx] || d > dbuf[yy * VW2 + xx] + 0.02) continue;
+              if (ghost && xx + yy + (i & 1) & 1 && ghost > 0.4) continue;
+              buf2[yy * VW2 + xx] = pc;
+            }
+          }
+        }
+      }
+    };
+    function ichorStain() {
+      return ichor;
+    }
+    function stain(wx, wy, idx) {
+      if (!idx || wx < 0 || wy < 0 || wx >= stains.w || wy >= stains.h) return;
+      const S2 = stains.s, W = stains.w * S2, sx = wx * S2 | 0, sy = wy * S2 | 0;
+      stains.data[sy * W + sx] = idx;
+      if (rnd2() < 0.5 && sx + 1 < W) stains.data[sy * W + sx + 1] = idx;
+      if (rnd2() < 0.3 && sy + 1 < stains.h * S2) stains.data[(sy + 1) * W + sx] = idx;
+    }
+    function copy(from, to) {
+      x[to] = x[from];
+      y[to] = y[from];
+      z[to] = z[from];
+      vx[to] = vx[from];
+      vy[to] = vy[from];
+      vz[to] = vz[from];
+      life[to] = life[from];
+      max[to] = max[from];
+      size[to] = size[from];
+      col[to] = col[from];
+      kind[to] = kind[from];
+      flags2[to] = flags2[from];
+      tx[to] = tx[from];
+      ty[to] = ty[from];
+    }
+    return P;
+  }
+
+  // src/gfx/hooks.js
+  var ICHOR = { drowned: "ichorGreen", mass: "gore", waiter: "ichorGreen", shade: "ichorViolet", widow: "ichorViolet" };
+  function sceneSprites(L, SPR, A2, ENEMIES2, cam, now, targetId) {
+    const out = [];
+    for (const d of L.decos) {
+      const s = SPR[d.kind];
+      if (s && s.img) out.push({ x: d.x + 0.5, y: d.y + 0.5, img: s.img, h: s.h, bright: s.light ? 0.5 : 0, shadow: s.light ? 0 : 0.25 });
+    }
+    for (const p of L.props || []) {
+      const s = SPR[p.kind];
+      if (s && s.img) out.push({ x: p.x + 0.5, y: p.y + 0.5, img: s.img, h: s.h, shadow: 0.42, minLight: 0.3 });
+    }
+    for (const c of L.chests) {
+      const s = c.open ? SPR.chestOpen : SPR.chest;
+      out.push({ x: c.x + 0.5, y: c.y + 0.5, img: s.img, h: s.h, shadow: 0.3, minLight: 0.45, bright: 0.15 });
+    }
+    for (const p of L.pickups) {
+      const s = SPR[{ brass: "keyBrass", bone: "keyBone" }[p.kind] || p.kind] || SPR.bullets;
+      out.push({ x: p.x + 0.5, y: p.y + 0.5, img: s.img, h: s.h, lift: 0.06 + Math.sin(now / 300 + p.x) * 0.03, bright: 0.35, minLight: 0.6, shadow: 0.16 });
+    }
+    for (const e of L.enemies) {
+      const a = A2(e), D = ENEMIES2[e.type], s = SPR[D.look];
+      if (!s) continue;
+      if (e.dead && a.die >= 1) {
+        out.push({ x: a.x, y: a.y, img: s.frames ? s.frames.death[s.frames.death.length - 1] : s.img, h: s.h, shadow: 0, minLight: 0.25, fogK: 1 });
+        continue;
+      }
+      const lunge = a.atk > 0 ? Math.sin(a.atk * Math.PI) * 0.12 : 0, toward = Math.hypot(cam.x - a.x, cam.y - a.y) || 1;
+      const walking = !e.dead && Math.hypot(e.x + 0.5 - a.x, e.y + 0.5 - a.y) > 0.04;
+      const img = enemyFrame(s, { die: e.dead ? Math.max(1e-3, a.die) : 0, hurt: a.hurt > 0.25 ? a.hurt : 0, atk: a.atk, walking, summon: a.summon || 0 }, now, e.id);
+      out.push({
+        x: a.x + (cam.x - a.x) / toward * lunge,
+        y: a.y + (cam.y - a.y) / toward * lunge,
+        img,
+        h: s.h,
+        lift: e.dead ? 0 : Math.sin(now / 420 + e.id) * 0.01,
+        flash: a.hurt > 0.82 ? 1 : 0,
+        // one white frame on the hit
+        tintC: a.heal > 0.3 ? [90, 255, 110] : null,
+        tintK: a.heal > 0.3 ? a.heal * 0.5 : 0,
+        dx: a.hurt > 0 ? a.hurt * 0.04 : 0,
+        bright: e.awake ? 0.5 : 0.3,
+        fogK: e.awake ? 0.35 : 0.55,
+        minLight: 0.55,
+        rimK: e.id === targetId && !e.dead ? 1 : void 0,
+        shadow: D.boss ? 0.45 : 0.3
+      });
+    }
+    return out;
+  }
+  function gfxEvent(e, g) {
+    const { PFX, A: A2, cam, ENEMIES: ENEMIES2 } = g;
+    const at = (en) => {
+      const a = A2(en), dx = cam.x - a.x, dy = cam.y - a.y, d = Math.hypot(dx, dy) || 1;
+      return { x: a.x + dx / d * 0.22, y: a.y + dy / d * 0.22, h: SPRH(ENEMIES2[en.type]) };
+    };
+    switch (e.type) {
+      case "hurt": {
+        const p = at(e.enemy), look = ENEMIES2[e.enemy.type].look, kind = g.WEAPONS[g.run.weapon]?.kind;
+        const n = Math.min(26, 8 + e.n * 1.2), z = p.h * 0.55;
+        if (e.mod === "resist") PFX.spawn("sparks", p.x, p.y, { z, n: 10 });
+        const ich = ICHOR[look];
+        if (ich === "gore" || !ich) PFX.spawn("blood", p.x, p.y, { z, n, zr: 0.2 });
+        else PFX.spawn("ichor", p.x, p.y, { z, n, zr: 0.2, pal: ich });
+        if (kind === "blade" && (look === "ghoul" || look === "stag")) PFX.spawn("bone", p.x, p.y, { z, n: 5 });
+        if (e.mod === "weak") PFX.light(p.x, p.y, 2, [1.2, 0.7, 0.3], 140);
+        break;
+      }
+      case "kill": {
+        const p = at(e.enemy), look = ENEMIES2[e.enemy.type].look, ich = ICHOR[look];
+        PFX.spawn("chunk", p.x, p.y, { z: p.h * 0.5, n: 16, zr: 0.3, pal: ich && ich !== "gore" ? ich : "gore" });
+        PFX.spawn(ich && ich !== "gore" ? "ichor" : "blood", p.x, p.y, { z: p.h * 0.45, n: 18, zr: 0.3, pal: ich && ich !== "gore" ? ich : void 0 });
+        break;
+      }
+      case "fire": {
+        const fx = cam.x + Math.cos(cam.ang) * 0.45, fy = cam.y + Math.sin(cam.ang) * 0.45;
+        if (e.weapon === "sabre") {
+          PFX.light(fx, fy, 1.5, [1, 0.8, 0.5], 90);
+          break;
+        }
+        PFX.light(cam.x + Math.cos(cam.ang) * 0.3, cam.y + Math.sin(cam.ang) * 0.3, 4, [2.2, 1.9, 1.3], 90);
+        PFX.spawn("smoke", fx, fy, { z: 0.42, n: 3, r: 0.1 });
+        break;
+      }
+      case "spell": {
+        const list = g.run.level.enemies.filter((o) => !o.dead && o.awake && Math.hypot(o.x - g.run.level.player.x, o.y - g.run.level.player.y) < 7);
+        if (e.key === "banish") {
+          PFX.spawn("banish", cam.x, cam.y, {});
+          PFX.light(cam.x, cam.y, 6, [0.6, 1.4, 0.5], 600);
+        }
+        for (const o of list) {
+          const p = at(o);
+          if (e.key === "flame") {
+            PFX.spawn("flame", p.x, p.y, { z: p.h * 0.3, n: 24, r: 0.35, zr: 0.4 });
+            PFX.light(p.x, p.y, 3.5, [0.7, 0.3, 1.4], 600);
+          }
+          if (e.key === "leech") {
+            PFX.spawn("leech", p.x, p.y, { z: p.h * 0.5, n: 10, to: { x: cam.x, y: cam.y } });
+            PFX.light(p.x, p.y, 2.5, [1.4, 0.2, 0.3], 500);
+          }
+          if (e.key === "dread") PFX.spawn("smoke", p.x, p.y, { z: p.h * 0.7, n: 6, r: 0.3, col: 4287249002 });
+        }
+        break;
+      }
+      case "enemyAtk": {
+        const a = A2(e.enemy);
+        if (e.ranged) {
+          PFX.light(a.x, a.y, 3, [1.6, 1.2, 0.6], 110);
+          PFX.spawn("muzzle", at(e.enemy).x, at(e.enemy).y, { z: 0.55, n: 6 });
+        }
+        break;
+      }
+      case "enemyHeal": {
+        const p = at(e.ally);
+        PFX.spawn("heal", p.x, p.y, { z: 0.3, n: 16, r: 0.3, zr: 0.4 });
+        PFX.light(p.x, p.y, 3, [0.4, 1.3, 0.5], 500);
+        break;
+      }
+      case "summon": {
+        const p = at(e.minion);
+        PFX.spawn("flame", p.x, p.y, { z: 0.2, n: 26, r: 0.5, col: 4294916863 });
+        PFX.light(p.x, p.y, 3.5, [1.3, 0.3, 1.3], 600);
+        break;
+      }
+      case "key":
+      case "weapon": {
+        const fx = cam.x + Math.cos(cam.ang) * 0.8, fy = cam.y + Math.sin(cam.ang) * 0.8;
+        PFX.spawn("gold", fx, fy, { z: 0.3, n: 14 });
+        break;
+      }
+    }
+  }
+  var SPRH = (D) => D.boss ? 1.35 : 0.9;
+  function setSpriteHeights(SPR) {
+    SPRH = (D) => SPR[D.look] ? SPR[D.look].h : 0.9;
   }
 
   // src/gfx/icons.js
   var S = 32;
-  var sabre = () => sculpt(S, S, (c) => {
-    curve(c, [7, 26, 14, 8, 27, 3], "#d8dce8", 3);
-    curve(c, [8, 25, 15, 9, 26, 4], "#8a8ea0", 1);
-    stroke(c, [4, 23, 12, 29], "#c89a3a", 3);
-    stroke(c, [7, 26, 3, 30], "#4a2a14", 3);
-    ell(c, 2.5, 30, 1.6, 1.6, "#c89a3a");
+  var B2 = (draw2, o) => bake(S, S, draw2, { round: 3, rim: 0, ...o });
+  var sabre = () => B2((c, m) => {
+    c.beginPath();
+    c.moveTo(8, 25);
+    c.quadraticCurveTo(13, 9, 28, 3);
+    c.quadraticCurveTo(16, 12, 11, 27);
+    c.closePath();
+    c.fillStyle = m("iron", 150, 0.15);
+    c.fill();
+    stroke(c, [10, 24, 15, 12, 26, 4], m("iron", 152, 0.4), 1);
+    stroke(c, [4, 22, 13, 30], m("gold", 170), 3);
+    stroke(c, [8, 26, 3, 30], m("leather", 165), 3);
+    ell(c, 2.5, 30, 1.8, 1.8, m("gold", 172));
   });
-  var revolver = () => sculpt(S, S, (c) => {
-    poly(c, [4, 10, 28, 10, 28, 14, 4, 14], lin(c, 0, 10, 0, 14, ["#b8bcc8", "#5a5e6a"]));
-    ell(c, 12, 15, 5, 4, "#6a6e7a");
-    for (let i = 0; i < 3; i++) stroke(c, [9 + i * 3, 13, 9 + i * 3, 18], "#3a3e48", 1);
-    poly(c, [5, 14, 10, 14, 8, 28, 2, 28], lin(c, 0, 0, 10, 0, ["#5a3018", "#8a5028"]));
-    poly(c, [12, 18, 15, 18, 14, 22], "#3a3e48");
-    c.fillStyle = "#3a3e48";
-    c.fillRect(26, 8, 2, 2);
-  }, (c) => {
-    ell(c, 30, 12, 1.5, 2, "#ffd060");
+  var revolver = () => B2((c, m) => {
+    poly(c, [3, 9, 28, 9, 28, 14, 3, 14], m("iron", 140));
+    c.fillStyle = m("iron", 145, 0.3);
+    c.fillRect(4, 10, 23, 1);
+    ell(c, 12, 15, 5.5, 4.5, m("iron", 150));
+    for (let i = 0; i < 3; i++) {
+      c.fillStyle = m("iron", 152, -0.35);
+      c.fillRect(9 + i * 3, 13, 1, 5);
+    }
+    poly(c, [5, 14, 11, 14, 9, 29, 2, 28], m("wood", 160));
+    poly(c, [12, 18, 16, 18, 14, 22], m("gold", 165));
+    c.fillStyle = m("iron", 166);
+    c.fillRect(26, 7, 2, 2);
+    ell(c, 30, 11.5, 1.6, 2.2, m.e("#ffd060"));
   });
-  var lantern = () => sculpt(S, S, (c) => {
-    curve(c, [10, 8, 16, -2, 22, 8], "#3a3a44", 2);
-    c.fillStyle = "#2a2a34";
+  var lantern = () => B2((c, m) => {
+    curve(c, [10, 8, 16, -1, 22, 8], m("iron", 120), 2);
+    c.fillStyle = m.e("#ffb547");
+    c.fillRect(10, 10, 12, 16);
+    ell(c, 16, 18, 2.5, 4.5, m.e("#fff4c0"));
+    c.fillStyle = m("iron", 140);
     c.fillRect(8, 7, 16, 3);
     c.fillRect(8, 26, 16, 3);
-    c.fillStyle = "#3a3a44";
     c.fillRect(8, 10, 2, 16);
     c.fillRect(22, 10, 2, 16);
     c.fillRect(15, 10, 2, 16);
-  }, (c) => {
-    c.fillStyle = "rgba(255,190,80,1)";
-    c.fillRect(10, 10, 5, 16);
-    c.fillRect(17, 10, 5, 16);
-    ell(c, 16, 18, 2, 4, "#fff4c0");
   });
-  var laudanum = () => sculpt(S, S, (c) => {
-    c.fillStyle = "#6a4a2a";
+  var laudanum = () => B2((c, m) => {
+    c.fillStyle = m("wood", 150);
     c.fillRect(13, 2, 6, 4);
-    poly(c, [13, 6, 19, 6, 19, 11, 25, 15, 25, 30, 7, 30, 7, 15, 13, 11], lin(c, 7, 0, 25, 0, ["#3a1a0a", "#7a3a14", "#3a1a0a"]));
-    c.fillStyle = "#d8ccb0";
-    c.fillRect(9, 18, 14, 8);
-    c.fillStyle = "#8a1a22";
-    c.fillRect(11, 20, 10, 1);
-    c.fillRect(11, 23, 7, 1);
+    poly(c, [13, 6, 19, 6, 19, 11, 25, 15, 25, 30, 7, 30, 7, 15, 13, 11], m("crimson", 130, -0.1));
+    c.fillStyle = m("wax", 140);
+    c.fillRect(9, 17, 14, 9);
+    c.fillStyle = m("crimson", 142, -0.2);
+    c.fillRect(11, 19, 10, 1);
+    c.fillRect(11, 22, 7, 1);
   });
-  var tome = () => sculpt(S, S, (c) => {
-    poly(c, [5, 5, 26, 3, 28, 27, 7, 29], lin(c, 5, 0, 28, 0, ["#2a0e18", "#4a1a2a", "#2a0e18"]));
-    c.fillStyle = "#d8ccb0";
-    poly(c, [7, 28, 27, 26, 27, 28, 8, 30], "#d8ccb0");
-    stroke(c, [6, 6, 7, 28], "#c89a3a", 2);
-    ell(c, 17, 15, 7, 5, "#c89a3a");
-    ell(c, 17, 15, 5.5, 3.5, "#1a0610");
-  }, (c) => {
-    ell(c, 17, 15, 2.4, 2.4, "#ff3a30");
-    ell(c, 17, 15, 0.8, 2, "#200000");
+  var tome = () => B2((c, m) => {
+    poly(c, [5, 5, 26, 3, 28, 27, 7, 29], m("velvet", 120));
+    poly(c, [7, 28, 27, 26, 27, 28, 8, 30], m("wax", 115));
+    stroke(c, [6, 6, 7, 28], m("gold", 130), 2);
+    ell(c, 17, 15, 7, 5, m("gold", 140));
+    ell(c, 17, 15, 5.5, 3.5, m("void", 145));
+    ell(c, 17, 15, 2.6, 2.6, m.e("#ff3a30"));
+    c.fillStyle = m.e("#200000");
+    c.fillRect(17, 13, 1, 4);
   });
-  var elderSign = () => sculpt(S, S, (c) => {
-    ell(c, 16, 16, 14, 14, rad(c, 16, 16, 14, ["#3a6a3a", "#1e3a22", "#0e1e12"]));
-  }, (c) => {
+  var elderSign = () => B2((c, m) => {
+    ell(c, 16, 16, 14, 14, m("moss", 120));
+    ell(c, 16, 16, 15, 15, m("gold", 110));
+    ell(c, 16, 16, 13.5, 13.5, m("moss", 120));
     const pts = [];
     for (let i = 0; i < 5; i++) {
       const a = -Math.PI / 2 + i * Math.PI * 4 / 5;
       pts.push(16 + Math.cos(a) * 11, 16 + Math.sin(a) * 11);
     }
-    for (let i = 0; i < 5; i++) stroke(c, [pts[i * 2], pts[i * 2 + 1], pts[(i + 1) % 5 * 2], pts[(i + 1) % 5 * 2 + 1]], "#a0ff90", 1.6);
-    ell(c, 16, 16.5, 3, 2.2, "#a0ff90");
-    ell(c, 16, 16.5, 1, 1.6, "#0e1e12");
+    for (let i = 0; i < 5; i++) stroke(c, [pts[i * 2], pts[i * 2 + 1], pts[(i + 1) % 5 * 2], pts[(i + 1) % 5 * 2 + 1]], m.e("#a0ff90"), 1.8);
+    ell(c, 16, 16.5, 3, 2.2, m.e("#e0ffd0"));
+    ell(c, 16, 16.5, 1, 1.6, m("void", 200));
   });
-  var eye = () => sculpt(S, S, (c) => {
-    ell(c, 16, 16, 15, 10, "#2a1238");
-    ell(c, 16, 16, 12, 7.5, "#e8dcd0");
-    for (let i = 0; i < 6; i++) stroke(c, [5 + i, 14 + i % 3, 9 + i, 16], "#c04040", 0.6);
-  }, (c) => {
-    ell(c, 16, 16, 6.5, 6.5, rad(c, 16, 16, 6.5, ["#ffd040", "#ff4020", "#a01010"]));
-    ell(c, 16, 16, 1.5, 5, "#100000");
-    ell(c, 14, 13.5, 1.2, 1.2, "#ffffff");
+  var eye = () => B2((c, m) => {
+    ell(c, 16, 16, 15, 10, m("robe", 110));
+    ell(c, 16, 16, 12, 7.5, m("pale", 120));
+    for (let i = 0; i < 4; i++) stroke(c, [5 + i, 14 + i % 3, 9 + i, 16], m("crimson", 125), 1);
+    ell(c, 16, 16, 6.5, 6.5, m.e("#ff4020"));
+    ell(c, 16, 16, 4.5, 4.5, m.e("#ffd040"));
+    ell(c, 16, 16, 1.5, 5, m.e("#200000"));
+    c.fillStyle = m.e("#ffffff");
+    c.fillRect(13, 12, 2, 2);
   });
-  var silver = () => sculpt(S, S, (c) => {
-    ell(c, 16, 16, 14, 14, rad(c, 12, 11, 16, ["#f0f0f8", "#a8acc0", "#5a5e72"]));
-    ell(c, 16, 16, 10.5, 10.5, "rgba(0,0,0,0)");
-    poly(c, [13, 24, 13, 13, 16, 7, 19, 13, 19, 24], lin(c, 13, 0, 19, 0, ["#8a6a2a", "#e8c060", "#8a6a2a"]));
-    c.fillStyle = "#5a4a2a";
-    c.fillRect(13, 20, 6, 1);
+  var silver = () => B2((c, m) => {
+    ell(c, 16, 16, 14, 14, m("iron", 110, 0.15));
+    ell(c, 16, 16, 11, 11, m("iron", 112, -0.1));
+    poly(c, [13, 25, 13, 13, 16, 6, 19, 13, 19, 25], m("marble", 140, 0.1));
+    c.fillStyle = m("gold", 145);
+    c.fillRect(13, 20, 6, 5);
+  }, { relief: 4 });
+  var bloodMoon = () => B2((c, m) => {
+    ell(c, 16, 16, 15, 15, m("crimson", 100, -0.3));
+    ell(c, 16, 16, 12, 12, m.e("#e8242e"));
+    ell(c, 13, 12, 5, 5, m.e("#ff6040"));
+    for (const [x, y, r] of [[11, 13, 2.5], [20, 19, 3], [19, 10, 1.5], [12, 21, 1.8]]) ell(c, x, y, r, r, m.e("#8a1014"));
   });
-  var bloodMoon = () => sculpt(S, S, (c) => {
-    ell(c, 16, 16, 15, 15, "rgba(90,10,20,1)");
-  }, (c) => {
-    ell(c, 16, 16, 12, 12, rad(c, 13, 12, 14, ["#ff6040", "#c01a1a", "#6a0a10"]));
-    for (const [x, y, r] of [[11, 12, 2.5], [20, 19, 3], [18, 10, 1.5], [12, 21, 1.8]]) ell(c, x, y, r, r, "#8a1014");
-  });
-  var skull = () => sculpt(S, S, (c) => {
-    ell(c, 16, 14, 10, 10, lin(c, 0, 4, 0, 26, ["#e8e0cc", "#9a9280"]));
-    c.fillStyle = "#c8c0aa";
+  var skull = () => B2((c, m) => {
+    ell(c, 16, 14, 10, 10, m("bone", 120));
+    c.fillStyle = m("bone", 118, -0.1);
     c.fillRect(10, 20, 12, 8);
-    ell(c, 12, 15, 3, 3.4, "#0a0606");
-    ell(c, 20, 15, 3, 3.4, "#0a0606");
-    poly(c, [16, 18, 14, 22, 18, 22], "#0a0606");
-    for (let i = 0; i < 4; i++) stroke(c, [12 + i * 2.7, 24, 12 + i * 2.7, 28], "#5a5448", 1);
+    ell(c, 12, 15, 3, 3.4, m("void", 140));
+    ell(c, 20, 15, 3, 3.4, m("void", 140));
+    poly(c, [16, 18, 14, 22, 18, 22], m("void", 140));
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = m("bone", 125, -0.35);
+      c.fillRect(12 + i * 3, 24, 1, 4);
+    }
   });
   function buildSymbols() {
     return { sword: sabre(), fire: revolver(), shield: lantern(), flask: laudanum(), tome: tome(), crown: elderSign(), eye: eye(), obol: silver(), moon: bloodMoon(), skull: skull() };
   }
-  var sleeve = (c, x, y) => {
-    poly(c, [x - 16, y, x + 20, y - 6, x + 40, 96, x - 8, 96], lin(c, x - 16, 0, x + 40, 0, ["#1a1220", "#3a2a3e", "#1a1220"]));
-    c.fillStyle = "#d8d0c0";
-    poly(c, [x - 14, y + 2, x + 18, y - 4, x + 20, y + 2, x - 12, y + 8], "#c8c0b0");
-  };
-  var fist = (c, x, y) => {
-    ell(c, x, y, 14, 11, lin(c, x - 14, 0, x + 14, 0, ["#6a4a3a", "#b88e6e", "#7a5a44"]));
-    for (let i = 0; i < 3; i++) stroke(c, [x - 8 + i * 6, y - 7, x - 7 + i * 6, y - 1], "#5a3a2a", 1);
-  };
-  var fpSabre = () => sculpt(128, 96, (c) => {
-    curve(c, [70, 70, 84, 30, 112, 4], "#e0e4f0", 6);
-    curve(c, [72, 66, 86, 30, 110, 6], "#7a7e90", 1.5);
-    curve(c, [58, 72, 62, 56, 80, 62], "#c89a3a", 3);
-    stroke(c, [56, 70, 82, 76], "#c89a3a", 6);
-    sleeve(c, 70, 84);
-    fist(c, 70, 78);
-  });
-  var fpRevolver = () => sculpt(128, 96, (c) => {
-    poly(c, [42, 34, 64, 28, 68, 40, 46, 46], lin(c, 0, 28, 0, 46, ["#9a9eac", "#4a4e5a", "#1e2028"]));
-    c.fillStyle = "#2a2e38";
-    c.fillRect(42, 31, 4, 4);
-    ell(c, 70, 46, 13, 10, lin(c, 0, 36, 0, 56, ["#6a6e7a", "#2a2e38"]));
-    for (let i = 0; i < 4; i++) stroke(c, [62 + i * 5, 39, 62 + i * 5, 53], "#2a2e38", 1.5);
-    poly(c, [66, 52, 82, 48, 92, 88, 72, 92], lin(c, 66, 0, 92, 0, ["#4a2814", "#8a5028", "#4a2814"]));
-    sleeve(c, 82, 86);
-    fist(c, 80, 76);
-  });
-  var fpRifle = () => sculpt(128, 96, (c) => {
-    poly(c, [30, 26, 40, 22, 74, 62, 64, 68], lin(c, 0, 22, 0, 68, ["#a8acba", "#3a3e48"]));
-    poly(c, [58, 54, 76, 50, 112, 96, 78, 96], lin(c, 58, 0, 112, 0, ["#4a2814", "#8a4c22", "#3a1e0e"]));
-    c.fillStyle = "#2a2e38";
-    c.fillRect(30, 24, 5, 4);
-    sleeve(c, 90, 90);
-    fist(c, 84, 80);
-  });
-  var fpShotgun = () => sculpt(128, 96, (c) => {
-    poly(c, [34, 30, 50, 24, 70, 58, 56, 64], lin(c, 0, 24, 0, 64, ["#7a7e8a", "#3a3e48", "#1e2028"]));
-    poly(c, [44, 26, 52, 23, 72, 56, 64, 60], lin(c, 0, 23, 0, 60, ["#9a9eac", "#4a4e5a"]));
-    c.fillStyle = "#14161c";
-    c.fillRect(35, 29, 5, 4);
-    c.fillRect(44, 25, 5, 4);
-    poly(c, [56, 56, 76, 50, 114, 96, 80, 96], lin(c, 56, 0, 114, 0, ["#5a3014", "#9a5a28", "#4a2410"]));
-    sleeve(c, 92, 90);
-    fist(c, 84, 80);
-  });
-  function buildWeapons() {
-    return { sabre: fpSabre(), revolver: fpRevolver(), shotgun: fpShotgun(), rifle: fpRifle() };
+
+  // src/gfx/weapons.js
+  function fist(c, m, x, y, w, z = 200) {
+    const h = w * 0.62;
+    poly(c, [x + w * 0.55, y + h * 0.7, x + w + 8, y + h + 6, x + w + 2, y + h + 22, x + w * 0.2, y + h + 22, x + w * 0.3, y + h * 0.8], m("cloth", z - 30, 0.05));
+    ell(c, x + w * 0.5, y + h * 0.55, w * 0.5, h * 0.55, m("leather", z, -0.05));
+    for (let i = 0; i < 4; i++) ell(c, x + w * (0.16 + i * 0.22), y + h * 0.2, w * 0.12, h * 0.17, m("leather", z + 3, 0.06));
+    for (let i = 0; i < 3; i++) stroke(c, [x + w * 0.1, y + h * (0.48 + i * 0.16), x + w * 0.62, y + h * (0.44 + i * 0.16)], m("leather", z + 1, -0.32), 1);
+    stroke(c, [x + w * 0.66, y + h * 0.3, x + w * 0.8, y + h * 0.85], m("leather", z + 2, -0.3), 1);
   }
-  var flash = () => sculpt(40, 40, () => {
-  }, (c) => {
-    poly(c, [20, 0, 25, 14, 40, 20, 25, 26, 20, 40, 15, 26, 0, 20, 15, 14], "#ffd060");
-    ell(c, 20, 20, 7, 7, "#fff8e0");
-  }, { outline: 0 });
+  function revolver2(f) {
+    const hm = f === 3 ? -5 : 0;
+    return bake(96, 100, (c, m) => {
+      poly(c, [52, 80, 96, 64, 96, 100, 44, 100], m("cloth", 110, 0.05));
+      poly(c, [44, 4, 52, 4, 56, 40, 40, 40], m("iron", 140));
+      stroke(c, [46, 6, 44, 38], m("iron", 145, 0.3), 1);
+      poly(c, [45, 0, 51, 0, 51, 4, 45, 4], m("iron", 150, 0.15));
+      ell(c, 48, 3, 2, 1.2, m("void", 152));
+      poly(c, [38, 36, 58, 36, 60, 46, 36, 46], m("iron", 150, 0.05));
+      ell(c, 48, 52, 21, 11, m("iron", 155));
+      for (let i = -3; i <= 3; i++) stroke(c, [48 + i * 5.5, 44 + Math.abs(i), 48 + i * 5.5, 60 - Math.abs(i)], m("iron", 156, -0.3), 1);
+      poly(c, [44, 40 + hm, 52, 40 + hm, 54, 30 + hm, 50, 26 + hm, 46, 28 + hm], m("iron", 170, -0.05));
+      poly(c, [34, 56, 62, 56, 60, 68, 36, 68], m("iron", 160, -0.1));
+      ell(c, 48, 66, 6, 4, m("gold", 165));
+      poly(c, [38, 66, 58, 66, 60, 78, 36, 78], m("wood", 170));
+      fist(c, m, 24, 70, 48, 200);
+      poly(c, [56, 58, 66, 54, 70, 62, 60, 68], m("leather", 215, 0.1));
+    }, { round: 4, rim: 1 });
+  }
+  function longArm(c, m, brk, twin, bolt) {
+    poly(c, [128, 64, 128, 112, 78, 112, 96, 82], m("cloth", 108, 0.05));
+    poly(c, [22, 112, 34, 84, 58, 80, 56, 112], m("cloth", 106, 0.05));
+    const bx = 8, by = 8 + brk;
+    poly(c, [bx, by + 4, bx + 6, by - 1, 82, 58, 74, 68], m("iron", 140));
+    if (twin) {
+      poly(c, [bx + 6, by - 1, bx + 13, by - 3, 88, 52, 82, 58], m("iron", 142, 0.1));
+      stroke(c, [bx + 7, by - 1, 84, 56], m("iron", 146, -0.4), 1);
+    }
+    stroke(c, [bx + 3, by + 1, 76, 60], m("iron", 145, 0.35), 1);
+    ell(c, bx + 3, by + 2, 3, 2.5, m("void", 150));
+    if (twin) ell(c, bx + 10, by - 1, 3, 2.5, m("void", 150));
+    poly(c, [26, 26 + brk * 0.6, 62, 46 + brk * 0.3, 56, 60, 22, 40 + brk * 0.6], m("wood", 160));
+    for (let i = 0; i < 3; i++) stroke(c, [30 + i * 9, 32 + i * 5, 26 + i * 9, 42 + i * 5], m("wood", 162, -0.25), 1);
+    fist(c, m, 22, 40, 34, 190);
+    poly(c, [72, 52, 96, 62, 96, 78, 74, 72], m("iron", 165, 0.05));
+    ell(c, 84, 66, 3, 3, m("gold", 170));
+    if (bolt !== void 0) {
+      stroke(c, [90 + bolt, 60 - bolt * 0.3, 104 + bolt, 54 - bolt * 0.3], m("iron", 172, 0.1), 3);
+      ell(c, 105 + bolt, 54 - bolt * 0.3, 3.5, 3.5, m("gold", 174));
+    }
+    poly(c, [88, 72, 108, 66, 128, 88, 128, 112, 104, 112], m("wood", 150));
+    for (let i = 0; i < 3; i++) stroke(c, [100 + i * 8, 74, 116 + i * 5, 108], m("wood", 152, -0.22), 1);
+    fist(c, m, 86, 70, 34, 205);
+  }
+  function coachGun(f) {
+    const brk = f === 2 ? 12 : f === 3 ? 4 : 0;
+    return bake(128, 112, (c, m) => longArm(c, m, brk, true), { round: 4, rim: 1 });
+  }
+  function rifle(f) {
+    const bolt = f === 2 ? 10 : f === 3 ? 4 : 0;
+    return bake(128, 112, (c, m) => longArm(c, m, 0, false, bolt), { round: 4, rim: 1 });
+  }
+  function sabre2(f) {
+    const P = [[70, 92, 30, 4], [96, 70, 110, 0], [60, 100, 0, 80], [44, 104, 0, 112]][f];
+    const [hx, hy, tx, ty] = P;
+    return bake(128, 120, (c, m) => {
+      poly(c, [hx + 6, hy + 8, 128, hy - 10, 128, 120, hx - 4, 120], m("cloth", 110, 0.05));
+      if (f !== 2) {
+        const dx = tx - hx, dy = ty - hy, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l, mx = hx + dx * 0.55 + nx * 6, my = hy + dy * 0.55 + ny * 6;
+        c.beginPath();
+        c.moveTo(hx + nx * 3, hy + ny * 3);
+        c.quadraticCurveTo(mx + nx * 3, my + ny * 3, tx, ty);
+        c.quadraticCurveTo(mx - nx * 2, my - ny * 2, hx - nx * 3, hy - ny * 3);
+        c.closePath();
+        c.fillStyle = m("iron", 150, 0.12);
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = m("iron", 150, 0.12);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(hx + nx * 2, hy + ny * 2);
+        c.quadraticCurveTo(mx + nx * 2.4, my + ny * 2.4, tx, ty);
+        c.strokeStyle = m("iron", 155, 0.4);
+        c.lineWidth = 1;
+        c.stroke();
+        poly(c, [hx - nx * 10, hy - ny * 10, hx + nx * 10, hy + ny * 10, hx + nx * 9 + dx * 0.06, hy + ny * 9 + dy * 0.06, hx - nx * 9 + dx * 0.06, hy - ny * 9 + dy * 0.06], m("gold", 175));
+      }
+      ell(c, hx + 6, hy + 4, 15, 9, m("gold", 180), 0.5);
+      ell(c, hx + 6, hy + 4, 10, 5, m("void", 182), 0.5);
+      poly(c, [hx - 8, hy - 2, hx + 10, hy - 6, hx + 16, hy + 10, hx + 4, hy + 18, hx - 10, hy + 12], m("leather", 200));
+      for (let i = 0; i < 3; i++) stroke(c, [hx - 6, hy + 2 + i * 4, hx + 10, hy + i * 4], m("leather", 205, -0.3), 1);
+    }, { round: 4, rim: 1 });
+  }
+  function muzzle(v) {
+    return bake(48, 48, (c, m) => {
+      const rot = v * 0.5, n = 7 + v;
+      for (let i = 0; i < n; i++) {
+        const a = rot + i / n * Math.PI * 2, r = i % 2 ? 22 : 15;
+        poly(c, [24, 24, 24 + Math.cos(a - 0.22) * 8, 24 + Math.sin(a - 0.22) * 8, 24 + Math.cos(a) * r, 24 + Math.sin(a) * r, 24 + Math.cos(a + 0.22) * 8, 24 + Math.sin(a + 0.22) * 8], m.e(i % 2 ? "#ff5a10" : "#ffb030"));
+      }
+      ell(c, 24, 24, 11, 11, m.e("#ffb030"));
+      ell(c, 24, 24, 7, 7, m.e("#fff8d0"));
+    }, { outline: false, rim: 0 });
+  }
+  function smear() {
+    return bake(200, 120, (c, m) => {
+      for (const [r, w, col] of [[100, 10, "#c8862a"], [96, 6, "#ffe0a0"], [93, 3, "#ffffff"]]) {
+        c.beginPath();
+        c.arc(110, 150, r, Math.PI * 1.08, Math.PI * 1.92);
+        c.strokeStyle = m.e(col);
+        c.lineWidth = w;
+        c.stroke();
+      }
+    }, { outline: false, rim: 0 });
+  }
+  var ANCHOR = { revolver: [48, 2], shotgun: [13, 7], rifle: [10, 9] };
+  function buildFirstPerson() {
+    const cv = (f) => toCanvas(f);
+    return {
+      revolver: { frames: [0, 1, 2, 3].map((f) => cv(revolver2(f))), x: 120 - 48 + 22, anchor: ANCHOR.revolver },
+      shotgun: { frames: [0, 1, 2, 3].map((f) => cv(coachGun(f))), x: 120 - 13 + 6, anchor: ANCHOR.shotgun },
+      rifle: { frames: [0, 1, 2, 3].map((f) => cv(rifle(f))), x: 120 - 10 + 6, anchor: ANCHOR.rifle },
+      sabre: { frames: [0, 1, 2, 3].map((f) => cv(sabre2(f))), x: 112, anchor: [0, 0] },
+      flash: [0, 1, 2].map((v) => cv(muzzle(v))),
+      smear: cv(smear()),
+      cache: /* @__PURE__ */ new Map()
+    };
+  }
+  function tinted(FPW, img, key2, light) {
+    const lum = (light[0] + light[1] + light[2]) / 3;
+    const q = light.map((v) => Math.round(Math.max(0.45, Math.min(1.6, (v + lum) * 0.5 * 0.9)) * 16)), k = key2 + "|" + q.join(",");
+    let c = FPW.cache.get(k);
+    if (!c) {
+      if (FPW.cache.size > 160) FPW.cache.clear();
+      c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const x = c.getContext("2d");
+      x.drawImage(img, 0, 0);
+      x.globalCompositeOperation = "multiply";
+      x.fillStyle = `rgb(${q.map((v) => Math.min(255, v * 15)).join(",")})`;
+      x.fillRect(0, 0, c.width, c.height);
+      const hot = Math.max(...q) - 20;
+      if (hot > 0) {
+        x.globalCompositeOperation = "lighter";
+        x.fillStyle = `rgba(255,170,80,${Math.min(0.35, hot / 16)})`;
+        x.fillRect(0, 0, c.width, c.height);
+      }
+      x.globalCompositeOperation = "destination-in";
+      x.drawImage(img, 0, 0);
+      FPW.cache.set(k, c);
+    }
+    return c;
+  }
+  function drawWeapon(ctx, FPW, key2, st, VW2, VH2, now) {
+    const W = FPW[key2];
+    if (!W) return;
+    const fire = st.fire || 0, light = st.light || [1, 1, 1];
+    let f = 0, kx = 0, ky = 0;
+    if (key2 === "sabre") {
+      const s = st.swing || 0;
+      if (s > 0) {
+        f = s > 0.8 ? 1 : s > 0.45 ? 2 : s > 0.15 ? 3 : 0;
+      }
+      if (f === 2) {
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(FPW.smear, VW2 / 2 - 100 + (s - 0.6) * 160, VH2 - 130);
+        ctx.restore();
+      }
+    } else if (fire > 0) {
+      f = fire > 0.82 ? 1 : fire > 0.5 ? 2 : fire > 0.2 ? 3 : 0;
+      const k = fire > 0.82 ? 1 : fire;
+      ky = k * 12;
+      kx = k * 4;
+    }
+    const img = W.frames[f], x = Math.round(W.x + kx + (st.sway || 0)), y = Math.round(VH2 - img.height + 6 + ky + (st.bob || 0));
+    ctx.drawImage(tinted(FPW, img, key2 + f, light), x, y);
+    if (key2 !== "sabre" && fire > 0.6) {
+      const fl = FPW.flash[(now / 50 | 0) % 3], s = fire > 0.82 ? 48 : 32, ax = x + W.anchor[0], ay = y + W.anchor[1];
+      ctx.drawImage(fl, Math.round(ax - s / 2), Math.round(ay - s / 2), s, s);
+    }
+  }
 
   // src/gfx/crt.js
   var VS = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv=aPos*.5+.5; gl_Position=vec4(aPos,0.,1.); }`;
   var FS_BRIGHT = `precision mediump float; uniform sampler2D uTex; varying vec2 vUv;
-void main(){ vec3 c=texture2D(uTex,vec2(vUv.x,1.-vUv.y)).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.5,.95,l),1.); }`;
+void main(){ vec3 c=texture2D(uTex,vec2(vUv.x,1.-vUv.y)).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.62,.95,l),1.); }`;
   var FS_BLUR = `precision mediump float; uniform sampler2D uTex; uniform vec2 uDir; varying vec2 vUv;
 void main(){ vec3 c=texture2D(uTex,vUv).rgb*.227;
   c+=(texture2D(uTex,vUv+uDir*1.385).rgb+texture2D(uTex,vUv-uDir*1.385).rgb)*.316;
@@ -2716,6 +4406,7 @@ void main(){ vec3 c=texture2D(uTex,vUv).rgb*.227;
   var FS_CRT = `precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uSrc; uniform vec2 uOut; uniform float uTime;
 uniform float uCurve; uniform float uScan; uniform float uMask; uniform float uBloomAmt; uniform vec2 uShake; uniform vec3 uTint;
+uniform float uAberr; uniform float uFlash; uniform vec3 uLift;
 varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
@@ -2726,7 +4417,7 @@ void main(){
   float inside=edge.x*edge.y;
   vec2 p=vec2(uv.x,1.-uv.y)*uSrc; vec2 f=fract(p); vec2 k=uOut/uSrc;
   vec2 t=floor(p)+clamp((f-.5)*k,-.5,.5)+.5; vec2 s=t/uSrc;
-  vec2 ab=vec2(c.x,-c.y)*.6/uSrc;
+  vec2 ab=vec2(c.x,-c.y)*uAberr/uSrc;
   vec3 col=vec3(texture2D(uScene,s+ab).r, texture2D(uScene,s).g, texture2D(uScene,s-ab).b);
   col+=texture2D(uBloom,uv).rgb*uBloomAmt;
   float scan=.5+.5*cos(6.2831853*p.y);
@@ -2736,7 +4427,10 @@ void main(){
   col*=1.-.22*pow(r2*.5,1.8);
   col*=.97+.03*sin(uTime*7.)+.035*(hash(uv*uOut+uTime)-.5);
   col=mix(col,uTint,clamp(length(uTint),0.,.6)*.5);
-  gl_FragColor=vec4(col*1.18*inside,1.);
+  col=mix(col,smoothstep(0.,1.,col),.4); col=uLift+(1.-uLift)*col;                 // tone curve: purple-black shadows, firmer mids
+  col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.12);                                // saturation lift
+  col+=uFlash;
+  gl_FragColor=vec4(col*1.15*inside,1.);
 }`;
   function program(gl, fs) {
     const mk = (type, src) => {
@@ -2805,12 +4499,12 @@ void main(){
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
-    P.resize = (W, H2) => {
-      fit(W, H2);
-      if (W !== SW || H2 !== SH) {
+    P.resize = (W, H3) => {
+      fit(W, H3);
+      if (W !== SW || H3 !== SH) {
         SW = W;
-        SH = H2;
-        F = { b1: mkFbo(W >> 1, H2 >> 1), b2: mkFbo(W >> 1, H2 >> 1) };
+        SH = H3;
+        F = { b1: mkFbo(W >> 1, H3 >> 1), b2: mkFbo(W >> 1, H3 >> 1) };
       }
     };
     P.present = (src, fx = {}) => {
@@ -2847,10 +4541,14 @@ void main(){
       gl.uniform2f(c.u.uSrc, SW, SH);
       gl.uniform2f(c.u.uOut, v.w, v.h);
       gl.uniform1f(c.u.uTime, performance.now() / 1e3);
+      const phone = v.h / SH < 3;
       gl.uniform1f(c.u.uCurve, crt ? 0.03 : 0);
-      gl.uniform1f(c.u.uScan, crt ? 0.3 : 0);
-      gl.uniform1f(c.u.uMask, crt ? 0.14 : 0);
-      gl.uniform1f(c.u.uBloomAmt, 0.75);
+      gl.uniform1f(c.u.uScan, crt ? phone ? 0.22 : 0.28 : 0);
+      gl.uniform1f(c.u.uMask, crt ? phone ? 0.1 : 0.14 : 0);
+      gl.uniform1f(c.u.uBloomAmt, 0.6 + (fx.bloom || 0));
+      gl.uniform1f(c.u.uAberr, crt ? fx.aberr ?? 0.35 : 0);
+      gl.uniform1f(c.u.uFlash, fx.flash || 0);
+      gl.uniform3f(c.u.uLift, 0.035, 0.028, 0.05);
       gl.uniform2f(c.u.uShake, fx.shake ? fx.shake[0] : 0, fx.shake ? fx.shake[1] : 0);
       gl.uniform3f(c.u.uTint, ...fx.tint || [0, 0, 0]);
       const loc = gl.getAttribLocation(c.p, "aPos");
@@ -2861,13 +4559,13 @@ void main(){
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.activeTexture(gl.TEXTURE0);
     };
-    function fit(W, H2) {
+    function fit(W, H3) {
       const dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.max(1, Math.round(out.clientWidth * dpr)), ch = Math.max(1, Math.round(out.clientHeight * dpr));
       if (out.width !== cw || out.height !== ch) {
         out.width = cw;
         out.height = ch;
       }
-      const scale = Math.min(cw / W, ch / H2), vw = Math.round(W * scale), vh = Math.round(H2 * scale);
+      const scale = Math.min(cw / W, ch / H3), vw = Math.round(W * scale), vh = Math.round(H3 * scale);
       P.view = { x: Math.floor((cw - vw) / 2), y: Math.floor((ch - vh) / 2), w: vw, h: vh, scale };
     }
     return P;
@@ -2954,8 +4652,8 @@ void main(){
     const keys = Object.keys(G2), glyphs = {};
     let W = 1;
     for (const k of keys) W += G2[k].split("/")[0].length + 1;
-    const H2 = GLYPH_H + 2, albedo = new Uint8ClampedArray(W * H2 * 4), normal = new Uint8ClampedArray(W * H2 * 4);
-    for (let i = 0; i < W * H2; i++) {
+    const H3 = GLYPH_H + 2, albedo = new Uint8ClampedArray(W * H3 * 4), normal = new Uint8ClampedArray(W * H3 * 4);
+    for (let i = 0; i < W * H3; i++) {
       normal[i * 4] = 128;
       normal[i * 4 + 1] = 128;
       normal[i * 4 + 2] = 255;
@@ -2973,7 +4671,7 @@ void main(){
       glyphs[k] = { x, w };
       x += w + 1;
     }
-    return { w: W, h: H2, albedo, normal, glyphs };
+    return { w: W, h: H3, albedo, normal, glyphs };
   }
   function textWidth(font2, str, scale = 1) {
     let w = 0;
@@ -3012,7 +4710,7 @@ void main(){
     id.data.set(font.albedo);
     ctx.putImageData(id, 0, 0);
   }
-  function tinted(col) {
+  function tinted2(col) {
     let c = tints.get(col);
     if (!c) {
       c = document.createElement("canvas");
@@ -3034,8 +4732,8 @@ void main(){
     const scale = o.scale || 1, str = String(s).toUpperCase(), w = textWidth2(str, scale);
     let cx = Math.round(o.align === "center" ? x - w / 2 : o.align === "right" ? x - w : x);
     y = Math.round(y);
-    if (o.shadow !== null) draw(ctx, str, cx + scale, y + scale, tinted(o.shadow || "#07040b"), scale);
-    draw(ctx, str, cx, y, tinted(col), scale);
+    if (o.shadow !== null) draw(ctx, str, cx + scale, y + scale, tinted2(o.shadow || "#07040b"), scale);
+    draw(ctx, str, cx, y, tinted2(col), scale);
     return w;
   }
   function draw(ctx, str, x, y, img, scale) {
@@ -3183,7 +4881,7 @@ void main(){
   };
   var MODES = { phrygian: [0, 1, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
   var PROGS = [[0, 5, 2, 6], [0, 3, 5, 4], [0, 1, 0, 6], [0, 6, 5, 4], [0, 2, 3, 4], [0, 5, 3, 4]];
-  var KINDS2 = {
+  var KINDS3 = {
     title: { bpm: 84, bass: "x...............", drums: null, arp: 2, lead: 0.5, pad: true },
     map: { bpm: 92, bass: "x.......x.....x.", drums: "soft", arp: 2, lead: 0, pad: true },
     calm: { bpm: 76, bass: "x...............", drums: null, arp: 4, lead: 0.4, pad: true },
@@ -3197,7 +4895,7 @@ void main(){
     fast: { kick: "x..x..x.x..x..x.", snare: "....x.......x..x", hat: "xxxxxxxxxxxxxxxx", ohat: "..............x." }
   };
   function makeSong(kind, rng) {
-    const K = KINDS2[kind] || KINDS2.map, mode = MODES[rng.pick(Object.keys(MODES))], prog = rng.pick(PROGS), root = 33 + rng.int(8);
+    const K = KINDS3[kind] || KINDS3.map, mode = MODES[rng.pick(Object.keys(MODES))], prog = rng.pick(PROGS), root = 33 + rng.int(8);
     const deg = (d, oct = 0) => root + oct * 12 + mode[(d % 7 + 7) % 7] + Math.floor(d / 7) * 12;
     const events = [], BARS = 8;
     const motif = Array.from({ length: 8 }, () => rng.int(5) - 1), rhythm = rng.pick(["x..x..x.x...x.x.", "x.x...x.x.x...x.", "x...x.x...x.x.xx", "x..x.x..x..x.x.."]);
@@ -3450,7 +5148,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
   var SAVE_VERSION = 3;
   var VH = 150;
   var GOLD = "#f0b648";
-  var INK = "#06050a";
+  var INK2 = "#06050a";
   var DIM = "#a99cc6";
   var TEXT = "#f3e6c9";
   var RED = "#ff4a3a";
@@ -3466,13 +5164,17 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     const out = document.getElementById("game");
     const P = createPresenter(out);
     const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
-    let H2 = 440;
+    let H3 = 440;
     initText();
+    const artT0 = performance.now();
     const SYM = Object.fromEntries(Object.entries(buildSymbols()).map(([k, v]) => [k, toCanvas(v)]));
     const SPR = buildSprites();
-    const FP = Object.fromEntries(Object.entries(buildWeapons()).map(([k, v]) => [k, toCanvas(v)]));
-    const FLASH = toCanvas(flash());
+    setSpriteHeights(SPR);
+    const FPW = buildFirstPerson();
     const SKY = skyPanorama();
+    const PFX = createParticles();
+    const PERF = /[?&]perf/.test(location.search);
+    window.__gfxStartup = { art: performance.now() - artT0 };
     let view = createView(VW, VH), vimg = new ImageData(VW, VH), v32 = new Uint32Array(vimg.data.buffer);
     const audio = createAudio();
     const grng = gameRng();
@@ -3523,20 +5225,8 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     const doorShown = {};
     function setupRealm() {
       const L = run.level, realm = L.realm;
-      const tex2 = realmTextures(realm.id);
-      const sources = [];
-      for (const d of L.decos) {
-        const s = SPR[d.kind];
-        if (s && s.light) sources.push({ x: d.x + 0.5, y: d.y + 0.5, c: s.light, r: 4.5 });
-      }
-      sources.push({ x: L.exit.x + 0.5, y: L.exit.y + 0.5, c: [1.1, 0.15, 0.1], r: 3, tile: [L.exit.x, L.exit.y] });
-      const opaque2 = (x, y) => {
-        const t = tileAt(L, x, y);
-        return t === T.WALL || t === T.EXIT || isDoorTile(t);
-      };
-      const { lm, lmS } = buildLightMap(L, sources, opaque2);
-      const amb = { forest: [0.36, 0.34, 0.52], mansion: [0.27, 0.19, 0.28], crypt: [0.19, 0.14, 0.18] }[realm.id];
-      RG = { tex: tex2, lm, lmS, ambient: amb, fog: realm.fog, fogDist: realm.fogDist };
+      RG = buildRealmGfx(L, realm.id, SPR);
+      PFX.setRealm(RG, realm.id);
       for (const k in doorShown) delete doorShown[k];
       for (const k in L.doors) doorShown[k] = L.doors[k];
       cam.x = L.player.x + 0.5;
@@ -3560,23 +5250,23 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     let hiddenWin = 0, shownGrid = null, wins = [], winFlash = 0, rowHits = [], hold = null, winShown = 0, winTarget = 0, roundTag = "", lastRes = null;
     function layout() {
       const r = out.getBoundingClientRect();
-      H2 = clamp(Math.round(VW * r.height / Math.max(1, r.width)), 400, 520);
-      if (cv.height !== H2) {
+      H3 = clamp(Math.round(VW * r.height / Math.max(1, r.width)), 400, 520);
+      if (cv.height !== H3) {
         cv.width = VW;
-        cv.height = H2;
+        cv.height = H3;
       }
-      const vh = clamp(H2 - 222, 150, 206);
+      const vh = clamp(H3 - 222, 150, 206);
       if (vh !== VH) {
         VH = vh;
         view = createView(VW, VH);
         vimg = new ImageData(VW, VH);
         v32 = new Uint32Array(vimg.data.buffer);
       }
-      P.resize(VW, H2);
+      P.resize(VW, H3);
     }
     const Lay = () => {
       const slotY = VH + 16, slotH = CELL_H * 3 + 6, infoY = slotY + slotH + 2, ctrlY = infoY + 13;
-      return { slotY, slotH, infoY, ctrlY, ctrlH: H2 - ctrlY - 4 };
+      return { slotY, slotH, infoY, ctrlY, ctrlH: H3 - ctrlY - 4 };
     };
     let btns = [];
     const button = (x, y, w, h, label, fn, o = {}) => {
@@ -3623,7 +5313,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     };
     const toVirtual = (e) => {
       const r = out.getBoundingClientRect(), k = out.width / r.width, v = P.view;
-      return { x: ((e.clientX - r.left) * k - v.x) / v.w * VW, y: ((e.clientY - r.top) * k - v.y) / v.h * H2 };
+      return { x: ((e.clientX - r.left) * k - v.x) / v.w * VW, y: ((e.clientY - r.top) * k - v.y) / v.h * H3 };
     };
     let repeatTimer = null;
     out.addEventListener("pointerdown", (e) => {
@@ -3825,6 +5515,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     }
     async function playEvent(e) {
       const L = run.level;
+      gfxEvent(e, { PFX, A: A2, cam, run, ENEMIES, WEAPONS, fx });
       switch (e.type) {
         case "msg":
           say(e.text, DIM);
@@ -3977,7 +5668,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     const A2 = (e) => {
       let a = anim.get(e.id);
       if (!a) {
-        a = { x: e.x + 0.5, y: e.y + 0.5, hurt: 0, atk: 0, die: 0, wake: 0, heal: 0 };
+        a = { x: e.x + 0.5, y: e.y + 0.5, hurt: 0, atk: 0, die: e.dead ? 1 : 0, wake: 0, heal: 0 };
         anim.set(e.id, a);
       }
       return a;
@@ -4118,6 +5809,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     }
     function weaponFire(paid) {
       const w = run.weapon;
+      gfxEvent({ type: "fire", weapon: w }, { PFX, A: A2, cam, run, ENEMIES, WEAPONS, fx });
       if (w === "sabre") {
         fx.swing = 1;
         sfx("slash");
@@ -4136,8 +5828,8 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       now = t;
       layout();
       btns = [];
-      ctx.fillStyle = INK;
-      ctx.fillRect(0, 0, VW, H2);
+      ctx.fillStyle = INK2;
+      ctx.fillRect(0, 0, VW, H3);
       if (scene === "title") drawTitle();
       else {
         update(dt);
@@ -4186,6 +5878,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         a.heal = Math.max(0, (a.heal || 0) - dt * 2);
         if (a.die > 0) a.die = Math.min(1, a.die + dt * 1.6);
       }
+      PFX.update(dt, cam);
       for (const r of reels) {
         if (r.spinning) {
           r.pos -= dt * 22;
@@ -4219,68 +5912,15 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       drawControls(L);
     }
     function drawView(L) {
-      const sprites = [];
-      for (const d of L.decos) {
-        const s = SPR[d.kind];
-        sprites.push({ x: d.x + 0.5, y: d.y + 0.5, img: s.img, h: s.h, bright: s.light ? 0.6 : 0 });
-      }
-      for (const c of L.chests) {
-        const s = c.open ? SPR.chestOpen : SPR.chest;
-        sprites.push({ x: c.x + 0.5, y: c.y + 0.5, img: s.img, h: s.h });
-      }
-      for (const p of L.pickups) {
-        const s = SPR[{ brass: "keyBrass", bone: "keyBone" }[p.kind] || p.kind] || SPR.bullets;
-        sprites.push({ x: p.x + 0.5, y: p.y + 0.5, img: s.img, h: s.h, lift: 0.05 + Math.sin(now / 300 + p.x) * 0.03, bright: 0.25 });
-      }
-      for (const e of L.enemies) {
-        const a = A2(e);
-        if (e.dead && a.die >= 1) continue;
-        const D = ENEMIES[e.type], s = SPR[D.look];
-        const lunge = a.atk > 0 ? Math.sin(a.atk * Math.PI) * 0.12 : 0;
-        const toward = Math.hypot(cam.x - a.x, cam.y - a.y) || 1;
-        sprites.push({
-          x: a.x + (cam.x - a.x) / toward * lunge,
-          y: a.y + (cam.y - a.y) / toward * lunge,
-          img: s.img,
-          h: s.h * (1 + lunge * 0.4),
-          lift: e.dead ? -a.die * 0.25 : Math.sin(now / 420 + e.id) * 0.012,
-          alpha: e.dead ? 1 - a.die : D.look === "shade" ? 0.75 : 1,
-          tint: a.hurt > 0.4 ? ((c) => rgb(255, 230, 220, c >>> 24)) : a.heal > 0.3 ? ((c) => rgb((c & 255) * 0.6, Math.min(255, (c >>> 8 & 255) + 90), c >>> 16 & 255, c >>> 24)) : e.dead ? ((c) => rgb((c & 255) * 0.6 + 80, (c >>> 8 & 255) * 0.4, (c >>> 16 & 255) * 0.4, c >>> 24)) : null,
-          dx: a.hurt > 0 ? Math.sin(now / 20) * a.hurt * 0.03 : 0,
-          bright: e.awake ? 0.42 : 0.28,
-          fogK: 0.55
-        });
-      }
-      view.render({
-        L,
-        tex: RG.tex,
-        sky: SKY,
-        lm: RG.lm,
-        lmS: RG.lmS,
-        cam,
-        ambient: RG.ambient,
-        lantern: [1.05, 0.82, 0.58],
-        fog: RG.fog,
-        fogDist: RG.fogDist,
-        sprites,
-        doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0,
-        flash: fx.flash
-      });
+      view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, now, run.target), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
       v32.set(view.buf);
       ctx.putImageData(vimg, 0, 0);
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, VW, VH);
       ctx.clip();
-      const img = FP[run.weapon], bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
-      let wx = VW / 2 - 20, wy = VH - img.height + 8 + bob + fx.recoil * 10;
-      if (run.weapon === "sabre" && fx.swing > 0) {
-        const k = fx.swing;
-        wx -= Math.sin(k * Math.PI) * 50;
-        wy -= Math.sin(k * Math.PI) * 18;
-      }
-      if (fx.muzzle > 0.3) ctx.drawImage(FLASH, VW / 2 - 26, VH - 104 + fx.recoil * 4, 52, 52);
-      ctx.drawImage(img, Math.round(wx), Math.round(wy));
+      const bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
+      drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y) }, VW, VH, now);
       const tint = (col, a) => {
         if (a > 0.01) {
           ctx.globalAlpha = a;
@@ -4379,6 +6019,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         text(ctx, fx.banner, VW / 2, 39, GOLD, { align: "center" });
         ctx.globalAlpha = 1;
       }
+      if (PERF) text(ctx, view.ms.toFixed(1) + "ms " + PFX.count() + "p", 2, VH - 20, "#9cff5a");
       if (magicOpen) drawMagic();
       if (bigMap) drawBigMap(L);
       ctx.restore();
@@ -4663,44 +6304,44 @@ ${W.short}`, () => act("weapon"), { enabled: !busy && !dis });
     function drawTitle() {
       const off = now / 80 % SKY.w, img = new ImageData(VW, 80), u = new Uint32Array(img.data.buffer);
       for (let y2 = 0; y2 < 80; y2++) for (let x = 0; x < VW; x++) u[y2 * VW + x] = (SKY.data[y2 * SKY.w + (x + (off | 0)) % SKY.w] | 4278190080) >>> 0;
-      const scale = Math.ceil(H2 / 2 / 80);
+      const scale = Math.ceil(H3 / 2 / 80);
       const tmp = document.createElement("canvas");
       tmp.width = VW;
       tmp.height = 80;
       tmp.getContext("2d").putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(tmp, 0, 0, VW, 80, 0, H2 / 2 - 80 * 2, VW * 2, 160);
+      ctx.drawImage(tmp, 0, 0, VW, 80, 0, H3 / 2 - 80 * 2, VW * 2, 160);
       ctx.fillStyle = "#07060c";
-      ctx.fillRect(0, H2 / 2, VW, H2 / 2);
-      ctx.drawImage(toCanvasCached("grave"), 20, H2 / 2 - 30);
-      ctx.drawImage(toCanvasCached("stump"), 170, H2 / 2 - 34);
+      ctx.fillRect(0, H3 / 2, VW, H3 / 2);
+      ctx.drawImage(toCanvasCached("grave"), 20, H3 / 2 - 30);
+      ctx.drawImage(toCanvasCached("stump"), 170, H3 / 2 - 34);
       text(ctx, "ONE-ARMED", VW / 2, 40, GOLD, { align: "center", scale: 3 });
       text(ctx, "HUNTER", VW / 2, 66, RED, { align: "center", scale: 3 });
       text(ctx, "A DUNGEON CRAWL ON FIVE REELS", VW / 2, 94, DIM, { align: "center" });
-      const y = H2 / 2 + 20;
+      const y = H3 / 2 + 20;
       const lines = ["Walk the maze for free.", "Every fight and every chest", "is a spin of the reels.", "", "Find the keys. Kill what guards", "the way out. Three realms."];
       lines.forEach((l, i) => text(ctx, l, VW / 2, y + i * 10, TEXT, { align: "center" }));
-      if ((now / 500 | 0) % 2) text(ctx, run ? "TAP TO CONTINUE" : "TAP TO BEGIN", VW / 2, H2 - 70, GOLD, { align: "center", scale: 2 });
-      text(ctx, "CREDIT " + fmt2(wallet.balance), VW / 2, H2 - 40, TEXT, { align: "center" });
-      text(ctx, "DEMO PLAY - NO REAL MONEY - RTP 96.00%", VW / 2, H2 - 24, "#6a5a8e", { align: "center" });
-      text(ctx, "ARROWS/WASD MOVE  SPACE ATTACK  H MEDKIT", VW / 2, H2 - 12, "#4a3a6e", { align: "center" });
+      if ((now / 500 | 0) % 2) text(ctx, run ? "TAP TO CONTINUE" : "TAP TO BEGIN", VW / 2, H3 - 70, GOLD, { align: "center", scale: 2 });
+      text(ctx, "CREDIT " + fmt2(wallet.balance), VW / 2, H3 - 40, TEXT, { align: "center" });
+      text(ctx, "DEMO PLAY - NO REAL MONEY - RTP 96.00%", VW / 2, H3 - 24, "#6a5a8e", { align: "center" });
+      text(ctx, "ARROWS/WASD MOVE  SPACE ATTACK  H MEDKIT", VW / 2, H3 - 12, "#4a3a6e", { align: "center" });
     }
     const spriteCanvases = {};
     const toCanvasCached = (k) => spriteCanvases[k] || (spriteCanvases[k] = toCanvas(SPR[k].img));
     function drawIntro() {
       const L = run.level, r = L.realm;
       ctx.fillStyle = "rgba(6,5,10,0.94)";
-      ctx.fillRect(0, 0, VW, H2);
+      ctx.fillRect(0, 0, VW, H3);
       text(ctx, r.sub, VW / 2, 70, DIM, { align: "center" });
       text(ctx, r.name, VW / 2, 86, GOLD, { align: "center", scale: 2 });
       wrap2(r.intro, 200).forEach((l, i) => text(ctx, l, VW / 2, 120 + i * 11, TEXT, { align: "center" }));
       wrap2("Find the brass key, then the bone key. Both lie in chests, and opening one is a spin. The guardian of the way out waits at the end.", 210).forEach((l, i) => text(ctx, l, VW / 2, 190 + i * 11, DIM, { align: "center" }));
-      if ((now / 500 | 0) % 2) text(ctx, "TAP TO ENTER", VW / 2, H2 - 60, GOLD, { align: "center", scale: 2 });
+      if ((now / 500 | 0) % 2) text(ctx, "TAP TO ENTER", VW / 2, H3 - 60, GOLD, { align: "center", scale: 2 });
     }
     function drawEnd() {
       const won = scene === "won";
       ctx.fillStyle = won ? "rgba(10,6,4,0.9)" : "rgba(20,0,4,0.88)";
-      ctx.fillRect(0, 0, VW, H2);
+      ctx.fillRect(0, 0, VW, H3);
       text(ctx, won ? "THE SEAL HOLDS" : "YOU DIED", VW / 2, 70, won ? GOLD : RED, { align: "center", scale: 2 });
       const st = run.stats;
       const rows = [["Realm", REALMS[run.realm].name], ["Kills", st.kills], ["Chests", st.chests], ["Spins", st.spins], ["Damage dealt", st.dealt], ["Damage taken", st.taken], ["Steps", st.steps]];
@@ -4709,7 +6350,7 @@ ${W.short}`, () => act("weapon"), { enabled: !busy && !dis });
         text(ctx, String(v), VW - 40, 110 + i * 12, TEXT, { align: "right" });
       });
       text(ctx, "Credits are kept between runs.", VW / 2, 210, DIM, { align: "center" });
-      if ((now / 500 | 0) % 2) text(ctx, "TAP TO BEGIN AGAIN", VW / 2, H2 - 60, GOLD, { align: "center", scale: 2 });
+      if ((now / 500 | 0) % 2) text(ctx, "TAP TO BEGIN AGAIN", VW / 2, H3 - 60, GOLD, { align: "center", scale: 2 });
     }
     audio.build();
     if (run) {

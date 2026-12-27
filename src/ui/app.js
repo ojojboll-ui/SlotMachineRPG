@@ -7,10 +7,14 @@ import { gameRng, hashStr } from '../rng.js';
 import * as G from '../world/game.js';
 import { T, DIRS, isDoorTile } from '../world/maze.js';
 import { REALMS, ENEMIES, WEAPONS, THEME, KEY_NAMES, SPELLS, SPELL_ORDER, ROLE_TAGS, AMMO_NAMES, KINDS } from '../world/data.js';
-import { createView, buildLightMap } from '../gfx/raycast.js';
-import { realmTextures, skyPanorama } from '../gfx/textures.js';
+import { createView } from '../gfx/raycast.js';
+import { skyPanorama } from '../gfx/textures.js';
 import { buildSprites } from '../gfx/sprites.js';
-import { buildSymbols, buildWeapons, flash as flashImg } from '../gfx/icons.js';
+import { buildRealmGfx } from '../gfx/realm.js';
+import { createParticles } from '../gfx/particles.js';
+import { gfxEvent, sceneSprites, setSpriteHeights } from '../gfx/hooks.js';
+import { buildSymbols } from '../gfx/icons.js';
+import { buildFirstPerson, drawWeapon } from '../gfx/weapons.js';
 import { toCanvas, rgb } from '../gfx/paint.js';
 import { createPresenter } from '../gfx/crt.js';
 import { initText, text, textWidth, wrap } from './text.js';
@@ -36,11 +40,14 @@ export function startApp() {
   let H = 440;
 
   initText();
+  const artT0 = performance.now();   // [gfx] start-up art budget: <= 600 ms
   const SYM = Object.fromEntries(Object.entries(buildSymbols()).map(([k, v]) => [k, toCanvas(v)]));
-  const SPR = buildSprites();
-  const FP = Object.fromEntries(Object.entries(buildWeapons()).map(([k, v]) => [k, toCanvas(v)]));
-  const FLASH = toCanvas(flashImg());
+  const SPR = buildSprites(); setSpriteHeights(SPR);
+  const FPW = buildFirstPerson();   // [gfx] first-person weapons
   const SKY = skyPanorama();
+  const PFX = createParticles();   // [gfx] world particles and dynamic lights
+  const PERF = /[?&]perf/.test(location.search);
+  window.__gfxStartup = { art: performance.now() - artT0 };
   let view = createView(VW, VH), vimg = new ImageData(VW, VH), v32 = new Uint32Array(vimg.data.buffer);
   const audio = createAudio();
   const grng = gameRng();
@@ -73,18 +80,11 @@ export function startApp() {
   if (!run) store.set("run", null);
 
   // ------------------------------------------------------------------------------------------------ realm graphics
-  let RG = null;   // { tex, lm, lmS, ambient, fog, fogDist }
+  let RG = null;   // from gfx/realm.js buildRealmGfx: { tex, lm, lmF, lmS, floorMap, stains, look, ambient, fog, fog2, fogDist, rim, ... }
   const doorShown = {};
   function setupRealm() {
     const L = run.level, realm = L.realm;
-    const tex = realmTextures(realm.id);
-    const sources = [];
-    for (const d of L.decos) { const s = SPR[d.kind]; if (s && s.light) sources.push({ x: d.x + 0.5, y: d.y + 0.5, c: s.light, r: 4.5 }); }
-    sources.push({ x: L.exit.x + 0.5, y: L.exit.y + 0.5, c: [1.1, 0.15, 0.1], r: 3, tile: [L.exit.x, L.exit.y] });
-    const opaque = (x, y) => { const t = G.tileAt(L, x, y); return t === T.WALL || t === T.EXIT || isDoorTile(t); };
-    const { lm, lmS } = buildLightMap(L, sources, opaque);
-    const amb = { forest: [0.36, 0.34, 0.52], mansion: [0.27, 0.19, 0.28], crypt: [0.19, 0.14, 0.18] }[realm.id];
-    RG = { tex, lm, lmS, ambient: amb, fog: realm.fog, fogDist: realm.fogDist };
+    RG = buildRealmGfx(L, realm.id, SPR); PFX.setRealm(RG, realm.id);   // [gfx] textures, look, light maps, stains
     for (const k in doorShown) delete doorShown[k];
     for (const k in L.doors) doorShown[k] = L.doors[k];
     cam.x = L.player.x + 0.5; cam.y = L.player.y + 0.5; cam.ang = L.player.dir * Math.PI / 2; cam.ta = cam.ang;
@@ -244,6 +244,7 @@ export function startApp() {
 
   async function playEvent(e) {
     const L = run.level;
+    gfxEvent(e, { PFX, A, cam, run, ENEMIES, WEAPONS, fx });   // [gfx] particles and lights for this event
     switch (e.type) {
       case 'msg': say(e.text, DIM); break;
       case 'sfx': sfx(e.name); break;
@@ -288,7 +289,7 @@ export function startApp() {
       }
     }
   }
-  const A = e => { let a = anim.get(e.id); if (!a) { a = { x: e.x + 0.5, y: e.y + 0.5, hurt: 0, atk: 0, die: 0, wake: 0, heal: 0 }; anim.set(e.id, a); } return a; };
+  const A = e => { let a = anim.get(e.id); if (!a) { a = { x: e.x + 0.5, y: e.y + 0.5, hurt: 0, atk: 0, die: e.dead ? 1 : 0, wake: 0, heal: 0 }; anim.set(e.id, a); } return a; };
   const floatAt = (e, t, col) => floats.push({ wx: e.x + 0.5, wy: e.y + 0.5, text: t, col, t: now });
   const floatHud = (t, col) => floats.push({ hud: true, text: t, col, t: now });
 
@@ -386,6 +387,7 @@ export function startApp() {
 
   function weaponFire(paid) {
     const w = run.weapon;
+    gfxEvent({ type: 'fire', weapon: w }, { PFX, A, cam, run, ENEMIES, WEAPONS, fx });   // [gfx]
     if (w === 'sabre') { fx.swing = 1; sfx('slash'); }
     else { fx.recoil = 1; fx.muzzle = 1; fx.flash = 0.6; sfx(w === 'revolver' ? 'gun' : 'rifle', { rate: w === 'shotgun' ? 1.25 : 1 }); }
   }
@@ -420,6 +422,7 @@ export function startApp() {
       a.hurt = Math.max(0, a.hurt - dt * 4); a.atk = Math.max(0, a.atk - dt * 3); a.wake = Math.max(0, a.wake - dt * 1.2); a.heal = Math.max(0, (a.heal || 0) - dt * 2);
       if (a.die > 0) a.die = Math.min(1, a.die + dt * 1.6);
     }
+    PFX.update(dt, cam);   // [gfx]
     // reels
     for (const r of reels) {
       if (r.spinning) { r.pos -= dt * 22; if (now >= r.stopAt) { r.spinning = false; r.pos = r.target; r.bounce = 1; sfx('reelStop', { vol: 0.5 }); } }
@@ -447,35 +450,13 @@ export function startApp() {
   }
 
   function drawView(L) {
-    const sprites = [];
-    for (const d of L.decos) { const s = SPR[d.kind]; sprites.push({ x: d.x + 0.5, y: d.y + 0.5, img: s.img, h: s.h, bright: s.light ? 0.6 : 0 }); }
-    for (const c of L.chests) { const s = c.open ? SPR.chestOpen : SPR.chest; sprites.push({ x: c.x + 0.5, y: c.y + 0.5, img: s.img, h: s.h }); }
-    for (const p of L.pickups) { const s = SPR[{ brass: 'keyBrass', bone: 'keyBone' }[p.kind] || p.kind] || SPR.bullets; sprites.push({ x: p.x + 0.5, y: p.y + 0.5, img: s.img, h: s.h, lift: 0.05 + Math.sin(now / 300 + p.x) * 0.03, bright: 0.25 }); }
-    for (const e of L.enemies) {
-      const a = A(e); if (e.dead && a.die >= 1) continue;
-      const D = ENEMIES[e.type], s = SPR[D.look];
-      const lunge = a.atk > 0 ? Math.sin(a.atk * Math.PI) * 0.12 : 0;
-      const toward = Math.hypot(cam.x - a.x, cam.y - a.y) || 1;
-      sprites.push({
-        x: a.x + (cam.x - a.x) / toward * lunge, y: a.y + (cam.y - a.y) / toward * lunge, img: s.img, h: s.h * (1 + lunge * 0.4),
-        lift: e.dead ? -a.die * 0.25 : Math.sin(now / 420 + e.id) * 0.012, alpha: e.dead ? 1 - a.die : (D.look === 'shade' ? 0.75 : 1),
-        tint: a.hurt > 0.4 ? (c => rgb(255, 230, 220, c >>> 24)) : a.heal > 0.3 ? (c => rgb((c & 255) * 0.6, Math.min(255, ((c >>> 8) & 255) + 90), (c >>> 16) & 255, c >>> 24)) : e.dead ? (c => rgb((c & 255) * 0.6 + 80, ((c >>> 8) & 255) * 0.4, ((c >>> 16) & 255) * 0.4, c >>> 24)) : null,
-        dx: a.hurt > 0 ? Math.sin(now / 20) * a.hurt * 0.03 : 0,
-        bright: e.awake ? 0.42 : 0.28, fogK: 0.55,
-      });
-    }
-    view.render({
-      L, tex: RG.tex, sky: SKY, lm: RG.lm, lmS: RG.lmS, cam, ambient: RG.ambient, lantern: [1.05, 0.82, 0.58], fog: RG.fog, fogDist: RG.fogDist,
-      sprites, doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, flash: fx.flash,
-    });
+    // [gfx] sprites (enemy frames, corpses, props), realm look, particles and dynamic lights
+    view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, now, run.target), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
     v32.set(view.buf); ctx.putImageData(vimg, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
     // the hunter's weapon
-    const img = FP[run.weapon], bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
-    let wx = VW / 2 - 20, wy = VH - img.height + 8 + bob + fx.recoil * 10;
-    if (run.weapon === 'sabre' && fx.swing > 0) { const k = fx.swing; wx -= Math.sin(k * Math.PI) * 50; wy -= Math.sin(k * Math.PI) * 18; }
-    if (fx.muzzle > 0.3) ctx.drawImage(FLASH, VW / 2 - 26, VH - 104 + fx.recoil * 4, 52, 52);
-    ctx.drawImage(img, Math.round(wx), Math.round(wy));
+    const bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
+    drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y) }, VW, VH, now);   // [gfx]
     // tints
     const tint = (col, a) => { if (a > 0.01) { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } };
     tint('#ff1010', fx.red * 0.45); tint('#40ff60', fx.green * 0.18); tint('#9040ff', fx.purple * 0.35);
@@ -546,6 +527,7 @@ export function startApp() {
       ctx.globalAlpha = a; ctx.fillStyle = 'rgba(6,5,10,0.75)'; ctx.fillRect(0, 34, VW, 18);
       text(ctx, fx.banner, VW / 2, 39, GOLD, { align: 'center' }); ctx.globalAlpha = 1;
     }
+    if (PERF) text(ctx, view.ms.toFixed(1) + 'ms ' + PFX.count() + 'p', 2, VH - 20, '#9cff5a');   // [gfx] ?perf
     if (magicOpen) drawMagic();
     if (bigMap) drawBigMap(L);
     ctx.restore();
