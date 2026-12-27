@@ -1,249 +1,278 @@
-// Billboard sprites: enemies, bosses, chests, pickups and decoration, sculpted with Canvas 2D and crushed to pixel art.
-// Each entry: { img, h } where h is the height in the world (1 = a wall).
+// Billboard sprites: enemies (rigged, animated, see rig.js), bosses, chests, pickups, decoration and solid props,
+// all baked through bake.js so they share one light, one set of ramps and one outline style.
+// Each entry: { img, h } where h is the height in the world (1 = a wall). Enemies add
+// frames: { idle, walk, attack, hurt, death (last = corpse), summon (bosses) }, each an array of images.
+// Only the first idle frame of each enemy is baked at start-up; the rest bake in the background within about a
+// second (until then a frame falls back to idle). Use enemyFrame() to pick the frame for an animation state.
 
-import { sculpt, ell, poly, stroke, curve, lin, rad } from './paint.js';
-
-const eyes = (ctx, x, y, gap, r = 1.6, col = '#ff3030') => { ell(ctx, x - gap, y, r, r * 0.8, col); ell(ctx, x + gap, y, r, r * 0.8, col); };
-
-// ------------------------------------------------------------------------------------------------------- enemies
-function ghoul() {
-  return sculpt(64, 64, c => {
-    const skin = lin(c, 20, 0, 44, 0, ['#4c5a48', '#7a8a6a', '#3a4636']);
-    poly(c, [22, 62, 26, 44, 30, 62], '#2e3628'); poly(c, [34, 62, 38, 44, 42, 62], '#2e3628');   // legs
-    ell(c, 32, 36, 13, 12, skin);                                                       // hunched torso
-    for (let i = 0; i < 4; i++) stroke(c, [24, 31 + i * 4, 40, 31 + i * 4], '#3a4434', 1);   // ribs
-    poly(c, [20, 30, 10, 46, 8, 58, 13, 57, 16, 47, 24, 36], '#5c6a52');                 // long arms
-    poly(c, [44, 30, 54, 46, 56, 58, 51, 57, 48, 47, 40, 36], '#5c6a52');
-    for (let i = 0; i < 3; i++) { stroke(c, [9 + i * 2, 57, 7 + i * 2, 62], '#d8d0b0', 1); stroke(c, [51 + i * 2, 57, 52 + i * 2, 62], '#d8d0b0', 1); }
-    ell(c, 32, 21, 8, 8, lin(c, 24, 14, 40, 28, ['#8a9a7a', '#4c5a48']));               // head, low and forward
-    poly(c, [26, 25, 38, 25, 36, 29, 28, 29], '#1a0e0e');
-    for (let i = 0; i < 5; i++) poly(c, [27 + i * 2.2, 25, 28 + i * 2.2, 27.5, 29 + i * 2.2, 25], '#e8e0c8');
-  }, c => eyes(c, 32, 19, 3.2));
-}
-function hound() {
-  return sculpt(64, 64, c => {
-    const fur = lin(c, 0, 30, 0, 56, ['#3a3044', '#1e1826']);
-    for (const x of [16, 22, 42, 48]) poly(c, [x - 2, 50, x + 2, 50, x + 1, 63, x - 1, 63], '#1a1420');
-    ell(c, 32, 44, 20, 9, fur);
-    for (let i = 0; i < 7; i++) poly(c, [16 + i * 5, 38, 18 + i * 5, 30 - (i % 2) * 3, 20 + i * 5, 38], '#2a2234');   // spines
-    ell(c, 50, 40, 9, 7, '#2e2638'); poly(c, [52, 38, 62, 44, 52, 48], '#2e2638');                                    // head
-    poly(c, [53, 45, 61, 45, 58, 48], '#120606');
-    for (let i = 0; i < 3; i++) poly(c, [54 + i * 2.5, 45, 55 + i * 2.5, 47, 56 + i * 2.5, 45], '#e0d8c0');
-    poly(c, [46, 34, 48, 26, 51, 34], '#2a2234');
-    curve(c, [12, 42, 4, 36, 2, 46], '#2a2234', 3);
-  }, c => { ell(c, 53, 39, 1.6, 1.2, '#ff3a2a'); ell(c, 49, 39, 1.2, 1, '#ff3a2a'); });
-}
-function cultist(robe = '#2a1838', trim = '#8a1a22') {
-  return sculpt(64, 64, c => {
-    poly(c, [20, 63, 24, 30, 32, 14, 40, 30, 44, 63], lin(c, 20, 0, 44, 0, ['#160c1e', robe, '#120a18']));
-    for (let i = 0; i < 6; i++) poly(c, [20 + i * 4, 63, 22 + i * 4, 58 + (i % 2) * 3, 24 + i * 4, 63], trim);     // ragged hem
-    ell(c, 32, 22, 8, 10, '#1e1228'); ell(c, 32, 24, 5, 6, '#050306');                                               // hood
-    poly(c, [40, 36, 50, 40, 50, 43, 40, 41], '#1e1228');                                                             // arm
-    poly(c, [48, 38, 58, 38, 58, 41, 52, 41, 51, 45, 48, 45], '#3a3a44');                                              // revolver
-  }, c => eyes(c, 32, 24, 2.2, 1.3));
-}
-function shade() {
-  return sculpt(64, 64, c => {
-    c.globalAlpha = 1;
-    poly(c, [18, 64, 20, 30, 32, 8, 44, 30, 46, 64, 40, 54, 34, 64, 28, 54, 24, 64], lin(c, 0, 8, 0, 64, ['#0c0810', '#1a1222', '#2a1e36']));
-    poly(c, [20, 30, 6, 40, 4, 50, 10, 44, 14, 50, 16, 42, 22, 36], '#120c18');                                       // reaching claws
-    poly(c, [44, 30, 58, 40, 60, 50, 54, 44, 50, 50, 48, 42, 42, 36], '#120c18');
-    for (const [x, y] of [[5, 50], [9, 47], [13, 49], [59, 50], [55, 47], [51, 49]]) stroke(c, [x, y, x, y + 5], '#3a2e46', 1);
-  }, c => eyes(c, 32, 20, 3, 1.8));
-}
-function servant() {
-  return sculpt(64, 64, c => {
-    poly(c, [24, 63, 25, 40, 30, 40, 30, 63], '#121014'); poly(c, [34, 63, 34, 40, 39, 40, 40, 63], '#121014');
-    poly(c, [21, 44, 22, 22, 32, 20, 42, 22, 43, 44], lin(c, 20, 0, 44, 0, ['#0e0c12', '#24202c', '#0e0c12']));      // tailcoat
-    poly(c, [29, 22, 32, 34, 35, 22], '#d8d4cc');                                                                      // shirt front
-    ell(c, 32, 13, 6, 8, lin(c, 0, 5, 0, 21, ['#b8b0a8', '#7a7068']));
-    ell(c, 29.5, 12, 1.8, 2.4, '#050306'); ell(c, 34.5, 12, 1.8, 2.4, '#050306'); ell(c, 32, 17.5, 2, 1.5, '#050306');
-    poly(c, [42, 26, 52, 30, 52, 33, 42, 30], '#24202c'); ell(c, 52, 30, 8, 1.5, '#9a9aa6');                          // the tray
-    ell(c, 53, 27.5, 2.5, 2.5, '#8a1a22');
-  });
-}
-function drowned() {
-  return sculpt(64, 64, c => {
-    const skin = lin(c, 16, 0, 48, 0, ['#203a3a', '#4a7a6a', '#1c3030']);
-    poly(c, [22, 63, 24, 46, 30, 46, 29, 63], '#1c3030'); poly(c, [35, 63, 34, 46, 40, 46, 42, 63], '#1c3030');
-    ell(c, 32, 36, 15, 14, skin);
-    ell(c, 32, 18, 9, 9, lin(c, 0, 9, 0, 27, ['#5a8a7a', '#2a4a44']));
-    poly(c, [25, 22, 39, 22, 37, 26, 27, 26], '#081010');
-    for (let i = 0; i < 6; i++) stroke(c, [20 + i * 5, 46, 20 + i * 5 + (i % 2), 52 + (i % 3) * 3], '#2a5a50', 1);       // dripping weed
-    poly(c, [17, 30, 8, 44, 12, 46, 20, 36], skin); poly(c, [47, 30, 56, 44, 52, 46, 44, 36], skin);
-    for (const x of [24, 30, 36]) stroke(c, [x, 30, x + 3, 32], '#1a2a28', 1);                                          // gills
-  }, c => { ell(c, 27.5, 16, 2.4, 2.4, '#e8f080'); ell(c, 36.5, 16, 2.4, 2.4, '#e8f080'); ell(c, 27.5, 16, 0.8, 1.6, '#202000'); ell(c, 36.5, 16, 0.8, 1.6, '#202000'); });
-}
-function mass() {
-  return sculpt(64, 64, c => {
-    for (let i = 0; i < 6; i++) curve(c, [12 + i * 8, 52, 6 + i * 10, 64, 10 + i * 9, 63], '#4a1c3a', 3);
-    ell(c, 32, 46, 26, 16, rad(c, 28, 40, 28, ['#a04a6a', '#6a2448', '#3a1028']));
-    ell(c, 24, 34, 12, 10, '#7a2c52'); ell(c, 42, 36, 11, 9, '#6a2448');
-    poly(c, [22, 50, 42, 50, 38, 56, 26, 56], '#1a0610');
-    for (let i = 0; i < 6; i++) poly(c, [23 + i * 3.3, 50, 24.5 + i * 3.3, 53, 26 + i * 3.3, 50], '#e8dcc8');
-  }, c => { for (const [x, y, r] of [[22, 34, 2.5], [30, 30, 1.6], [42, 34, 2.2], [36, 42, 1.4], [16, 44, 1.6], [48, 44, 1.8], [26, 42, 1.2]]) { ell(c, x, y, r, r, '#f0e060'); ell(c, x, y, r * 0.4, r * 0.8, '#300808'); } });
-}
-function priest() {
-  return sculpt(64, 64, c => {
-    poly(c, [18, 63, 23, 28, 32, 18, 41, 28, 46, 63], lin(c, 18, 0, 46, 0, ['#2a0a10', '#5a1420', '#2a0a10']));
-    poly(c, [29, 26, 35, 26, 34, 63, 30, 63], '#c89a3a');                                                             // stole
-    ell(c, 32, 16, 6, 7, '#1a0e14'); poly(c, [26, 12, 32, 0, 38, 12], '#3a0e18');                                    // mitre
-    stroke(c, [50, 10, 50, 63], '#3a2414', 2); ell(c, 50, 9, 4, 4, '#2a1a10');                                         // staff
-    poly(c, [41, 30, 50, 34, 50, 37, 41, 35], '#4a1018');
-  }, c => { eyes(c, 32, 17, 2.2, 1.3); ell(c, 50, 9, 2.4, 1.6, '#ff5030'); ell(c, 50, 9, 0.8, 1.2, '#200000'); });
-}
-
-// ---------------------------------------------------------------------------------------------------------- bosses
-function stag() {
-  return sculpt(96, 96, c => {
-    poly(c, [30, 95, 36, 50, 48, 36, 60, 50, 66, 95, 56, 86, 48, 95, 40, 86], lin(c, 0, 36, 0, 96, ['#14101c', '#221a2e', '#0c0810']));
-    const antler = (s) => { stroke(c, [48 + s * 4, 22, 48 + s * 18, 6, 48 + s * 30, 2], '#5a4a3a', 3); stroke(c, [48 + s * 12, 12, 48 + s * 10, 2], '#5a4a3a', 2); stroke(c, [48 + s * 22, 5, 48 + s * 26, -2], '#5a4a3a', 2); stroke(c, [48 + s * 18, 6, 48 + s * 32, 12], '#5a4a3a', 2); };
-    antler(-1); antler(1);
-    ell(c, 48, 28, 9, 12, lin(c, 0, 16, 0, 40, ['#d8d0bc', '#8a8070']));                                               // a skull for a face
-    poly(c, [43, 34, 53, 34, 51, 40, 45, 40], '#1a1010');
-    poly(c, [36, 50, 18, 62, 10, 80, 16, 78, 22, 66, 38, 58], '#1a1424'); poly(c, [60, 50, 78, 62, 86, 80, 80, 78, 74, 66, 58, 58], '#1a1424');
-    stroke(c, [84, 30, 84, 95], '#3a2a1a', 3); curve(c, [84, 30, 92, 22, 86, 16], '#3a2a1a', 3);                       // shepherd's crook
-  }, c => eyes(c, 48, 27, 4, 2.2));
-}
-function widow() {
-  return sculpt(96, 96, c => {
-    poly(c, [20, 95, 34, 44, 48, 30, 62, 44, 76, 95], lin(c, 20, 0, 76, 0, ['#0c0810', '#2a1a34', '#0c0810']));
-    for (let i = 0; i < 8; i++) poly(c, [20 + i * 7, 95, 23 + i * 7, 86, 27 + i * 7, 95], '#3a2448');
-    ell(c, 48, 22, 9, 12, lin(c, 0, 10, 0, 34, ['#e8e0e0', '#9a8a90']));                                                 // pale face
-    poly(c, [36, 14, 48, 2, 60, 14, 62, 48, 56, 30, 40, 30, 34, 48], 'rgba(20,12,26,0.85)');                            // veil
-    poly(c, [40, 26, 56, 26, 55, 30, 41, 30], '#3a0a10');
-    // impossibly long arms
-    poly(c, [36, 46, 16, 56, 4, 80, 8, 82, 20, 60, 38, 54], '#1e1426'); poly(c, [60, 46, 80, 56, 92, 80, 88, 82, 76, 60, 58, 54], '#1e1426');
-    for (let i = 0; i < 4; i++) { stroke(c, [5 + i * 2, 81, 2 + i * 2, 90], '#d8ccd0', 1); stroke(c, [86 + i * 2, 81, 88 + i * 2, 90], '#d8ccd0', 1); }
-  }, c => eyes(c, 48, 21, 3.5, 1.8));
-}
-function waiter() {
-  return sculpt(96, 96, c => {
-    for (let i = 0; i < 9; i++) curve(c, [10 + i * 10, 70, i * 11 - 4, 96, 6 + i * 10, 95], '#2a0e24', 4);
-    ell(c, 48, 56, 44, 34, rad(c, 40, 40, 50, ['#3a1430', '#200a1c', '#0a0410']));
-    ell(c, 48, 66, 28, 12, '#050104');                                                                                 // the maw
-    for (let i = 0; i < 12; i++) { poly(c, [22 + i * 4.5, 56, 24 + i * 4.5, 63, 26 + i * 4.5, 56], '#e8dcc0'); poly(c, [24 + i * 4.2, 77, 26 + i * 4.2, 70, 28 + i * 4.2, 77], '#d8ccb0'); }
-  }, c => {
-    for (const [x, y, r] of [[30, 38, 4], [66, 38, 4], [48, 30, 3], [18, 52, 2.5], [78, 52, 2.5], [40, 26, 1.8], [58, 26, 1.8]]) { ell(c, x, y, r * 1.3, r, '#ff2a20'); ell(c, x, y, r * 0.35, r * 0.8, '#300000'); }
-  });
-}
+import { bake } from './bake.js';
+import { bakeEnemyFirst, ROLE_EYE } from './rig.js';
+import { ell, poly, stroke, curve } from './paint.js';
 
 // ---------------------------------------------------------------------------------------------------------- objects
 function chest(open) {
-  return sculpt(48, 48, c => {
-    const wood = lin(c, 0, 20, 0, 46, ['#6a3e1e', '#3a2010']);
-    c.fillStyle = wood; c.fillRect(6, 24, 36, 22);
-    if (!open) { poly(c, [6, 24, 8, 14, 40, 14, 42, 24], lin(c, 0, 12, 0, 24, ['#7a4a24', '#4a2a14'])); }
-    else { poly(c, [6, 24, 4, 8, 44, 8, 42, 24], '#2a160a'); c.fillStyle = '#120804'; c.fillRect(8, 22, 32, 4); }
-    c.fillStyle = '#3a3a44'; for (const x of [10, 36]) c.fillRect(x, open ? 8 : 14, 3, 32 + (open ? 6 : 0));
-    c.fillStyle = '#c89a3a'; c.fillRect(22, 26, 5, 6);
-  }, open ? c => { c.fillStyle = 'rgba(240,190,80,1)'; c.fillRect(10, 21, 28, 2); } : null);
+  return bake(56, 48, (c, m) => {
+    c.fillStyle = m('wood', 120); c.fillRect(6, 22, 44, 24);
+    for (let i = 0; i < 3; i++) { c.fillStyle = m('wood', 120, -0.2); c.fillRect(6, 29 + i * 6, 44, 1); }
+    if (!open) { poly(c, [6, 22, 9, 10, 47, 10, 50, 22], m('wood', 130, 0.1)); c.fillStyle = m('iron', 140); c.fillRect(6, 21, 44, 3); }
+    else {
+      poly(c, [6, 22, 4, 2, 52, 2, 50, 22], m('wood', 100, -0.15)); c.fillStyle = m('void', 110); c.fillRect(8, 18, 40, 6);
+      c.fillStyle = m.e('#ffc23a'); c.fillRect(12, 19, 32, 2); c.fillStyle = m.e('#fff0a0'); c.fillRect(18, 19, 6, 1); c.fillRect(32, 19, 4, 1);
+    }
+    for (const x of [11, 42]) { c.fillStyle = m('iron', 150); c.fillRect(x, open ? 2 : 10, 4, (open ? 20 : 12) + 24); }
+    c.fillStyle = m('gold', 170); c.fillRect(25, 24, 7, 8); c.fillStyle = m('void', 175); c.fillRect(28, 27, 1, 3);
+  }, { round: 4 });
 }
 function key(col) {
-  return sculpt(24, 24, c => { ell(c, 7, 12, 5, 5, col); ell(c, 7, 12, 2, 2, 'rgba(0,0,0,1)'); c.clearRect(6, 11, 2, 2); c.fillStyle = col; c.fillRect(11, 11, 11, 3); c.fillRect(17, 14, 2, 4); c.fillRect(20, 14, 2, 3); });
+  return bake(24, 24, (c, m) => {
+    ell(c, 7, 12, 5.5, 5.5, m(col, 150)); ell(c, 7, 12, 2.2, 2.2, m('void', 160));
+    c.fillStyle = m(col, 150); c.fillRect(11, 11, 12, 3); c.fillRect(18, 14, 2, 5); c.fillRect(21, 14, 2, 3);
+    c.fillStyle = m.e(col === 'gold' ? '#fff0a0' : '#ffffff'); c.fillRect(4, 9, 1, 1);
+  }, { round: 2 });
 }
 function ammo() {
-  return sculpt(32, 32, c => {
-    c.fillStyle = '#4a3420'; c.fillRect(6, 16, 20, 12); c.fillStyle = '#6a4a2a'; c.fillRect(6, 14, 20, 3);
-    for (let i = 0; i < 4; i++) { c.fillStyle = '#c89a3a'; c.fillRect(8 + i * 5, 8, 3, 8); ell(c, 9.5 + i * 5, 8, 1.5, 2, '#9a7a5a'); }
-  });
-}
-function medkit() {
-  return sculpt(32, 32, c => {
-    c.fillStyle = lin(c, 0, 12, 0, 28, ['#c8c0b0', '#8a8070']); c.fillRect(5, 12, 22, 16);
-    c.fillStyle = '#3a3a44'; c.fillRect(13, 9, 6, 3);
-    c.fillStyle = '#a01820'; c.fillRect(14, 15, 4, 10); c.fillRect(11, 18, 10, 4);
-  });
-}
-function cartridges() {
-  return sculpt(32, 32, c => { for (let i = 0; i < 3; i++) { c.fillStyle = '#b8b8c8'; c.fillRect(8 + i * 6, 10, 4, 16); ell(c, 10 + i * 6, 10, 2, 3, '#e8e8f0'); } });
-}
-
-function longGun(barrel, stock, twin) {
-  return sculpt(48, 24, c => {
-    poly(c, [4, 14, 20, 11, 22, 17, 6, 20], lin(c, 0, 11, 0, 20, [stock, '#2a160a']));
-    c.fillStyle = barrel; c.fillRect(20, 10, 26, 3); if (twin) c.fillRect(20, 13, 26, 2);
-    c.fillStyle = '#3a3e48'; c.fillRect(20, 12, 6, 6);
-  });
+  return bake(32, 32, (c, m) => {
+    for (let i = 0; i < 4; i++) { c.fillStyle = m('gold', 120); c.fillRect(7 + i * 5, 8, 4, 10); ell(c, 9 + i * 5, 8, 2, 2.5, m('iron', 125, 0.1)); }
+    c.fillStyle = m('leather', 150); c.fillRect(5, 16, 22, 12); c.fillStyle = m('leather', 155, 0.15); c.fillRect(5, 14, 22, 3);
+    c.fillStyle = m('gold', 160); c.fillRect(14, 19, 4, 3);
+  }, { round: 3 });
 }
 function shells() {
-  return sculpt(32, 32, c => { for (let i = 0; i < 4; i++) { c.fillStyle = '#a01818'; c.fillRect(6 + i * 6, 12, 5, 12); c.fillStyle = '#c89a3a'; c.fillRect(6 + i * 6, 22, 5, 4); } });
+  return bake(32, 32, (c, m) => { for (let i = 0; i < 4; i++) { c.fillStyle = m('crimson', 130 + i); c.fillRect(5 + i * 6, 10, 5, 13); c.fillStyle = m('gold', 140 + i); c.fillRect(5 + i * 6, 22, 5, 5); } }, { round: 2 });
+}
+function medkit() {
+  return bake(32, 32, (c, m) => {
+    c.fillStyle = m('pale', 120); c.fillRect(4, 11, 24, 17); c.fillStyle = m('iron', 130); c.fillRect(12, 7, 8, 4);
+    c.fillStyle = m.e('#e8242e'); c.fillRect(14, 14, 4, 11); c.fillRect(10, 18, 12, 3);
+  }, { round: 3 });
+}
+function cartridges() {
+  return bake(32, 32, (c, m) => { for (let i = 0; i < 3; i++) { c.fillStyle = m('iron', 130 + i * 4); c.fillRect(8 + i * 6, 10, 4, 16); ell(c, 10 + i * 6, 10, 2, 3, m('gold', 140 + i * 4)); } }, { round: 2 });
+}
+function longGun(twin) {
+  return bake(48, 24, (c, m) => {
+    poly(c, [3, 14, 20, 11, 22, 18, 5, 21], m('wood', 120));
+    c.fillStyle = m('iron', 140); c.fillRect(20, 9, 26, 3); if (twin) { c.fillStyle = m('iron', 142, -0.1); c.fillRect(20, 12, 26, 3); }
+    c.fillStyle = m('iron', 150, -0.1); c.fillRect(19, 11, 7, 7); c.fillStyle = m('gold', 155); c.fillRect(22, 17, 2, 3);
+  }, { round: 2 });
 }
 function page(col) {
-  return sculpt(32, 32, c => {
-    poly(c, [6, 6, 26, 4, 27, 28, 7, 28], lin(c, 0, 4, 0, 28, ['#d8ccb0', '#9a8a6a']));
-    c.fillStyle = '#5a4a3a'; for (let i = 0; i < 4; i++) c.fillRect(9, 8 + i * 3, 14 - (i % 2) * 4, 1);
-  }, c => { ell(c, 17, 21, 4, 4, col); ell(c, 17, 21, 1.5, 1.5, '#ffffff'); });
+  return bake(32, 32, (c, m) => {
+    poly(c, [5, 6, 26, 3, 28, 28, 7, 29], m('wax', 120));
+    for (let i = 0; i < 4; i++) { c.fillStyle = m('wax', 125, -0.35); c.fillRect(9, 8 + i * 3, 14 - (i % 2) * 4, 1); }
+    ell(c, 17, 21, 5, 5, m.e(col)); ell(c, 17, 21, 2, 2, m.e('#ffffff'));
+  }, { round: 3 });
 }
 
 // ------------------------------------------------------------------------------------------------------------ decor
 function grave() {
-  return sculpt(48, 48, c => {
-    poly(c, [12, 47, 12, 16, 24, 8, 36, 16, 36, 47], lin(c, 12, 0, 36, 0, ['#4a4a5e', '#2a2a3a']));
-    c.fillStyle = '#1a1a26'; c.fillRect(18, 22, 12, 2); c.fillRect(23, 17, 2, 12);
-    for (let i = 0; i < 6; i++) poly(c, [10 + i * 5, 48, 12 + i * 5, 40 + (i % 3) * 2, 14 + i * 5, 48], '#1c2a22');
+  return bake(48, 48, (c, m) => {
+    poly(c, [12, 47, 12, 16, 24, 7, 36, 16, 36, 47], m('stone', 120));
+    c.fillStyle = m('stone', 125, -0.3); c.fillRect(18, 22, 12, 2); c.fillRect(23, 17, 2, 13);
+    for (let i = 0; i < 7; i++) poly(c, [8 + i * 5, 48, 10 + i * 5, 39 + (i % 3) * 2, 12 + i * 5, 48], m('moss', 150));
   });
 }
 function stump() {
-  return sculpt(48, 48, c => {
-    poly(c, [12, 47, 16, 26, 14, 14, 20, 22, 24, 10, 28, 22, 34, 16, 32, 28, 36, 47], lin(c, 12, 0, 36, 0, ['#1a1420', '#3a3044', '#1a1420']));
-    curve(c, [16, 26, 6, 20, 4, 10], '#2a2232', 2); curve(c, [32, 28, 42, 22, 44, 14], '#2a2232', 2);
+  return bake(48, 48, (c, m) => {
+    poly(c, [12, 47, 15, 26, 13, 14, 20, 21, 24, 9, 28, 21, 35, 15, 33, 28, 36, 47], m('wood', 120, -0.1));
+    curve(c, [16, 28, 6, 22, 4, 12], m('wood', 110), 3); curve(c, [32, 30, 42, 24, 44, 16], m('wood', 110), 3);
+    ell(c, 30, 34, 5, 2.5, m.e('#5ae0c8'));
   });
 }
 function bones() {
-  return sculpt(32, 32, c => {
-    ell(c, 12, 22, 6, 5, '#d8d0b8'); ell(c, 10, 22, 1.5, 1.5, '#100808'); ell(c, 14, 22, 1.5, 1.5, '#100808');
-    stroke(c, [16, 28, 28, 24], '#c8c0a8', 2); stroke(c, [4, 29, 18, 30], '#c8c0a8', 2);
-  });
+  return bake(32, 32, (c, m) => {
+    stroke(c, [16, 28, 29, 24], m('bone', 100), 3); stroke(c, [3, 29, 18, 30], m('bone', 102), 3);
+    ell(c, 12, 22, 6, 5, m('bone', 140)); ell(c, 10, 22, 1.5, 1.5, m('void', 150)); ell(c, 14, 22, 1.5, 1.5, m('void', 150));
+  }, { round: 3 });
 }
 function candles() {
-  return sculpt(32, 64, c => {
-    c.fillStyle = '#5a3a18'; c.fillRect(15, 20, 2, 44); c.fillRect(8, 60, 16, 3); c.fillRect(6, 20, 20, 2);
-    for (const x of [6, 15, 24]) { c.fillStyle = '#d8d0c0'; c.fillRect(x, 12, 3, 8); }
-  }, c => { for (const x of [7.5, 16.5, 25.5]) { ell(c, x, 9, 1.8, 3, '#ffb040'); ell(c, x, 10, 0.8, 1.5, '#fff0c0'); } });
+  return bake(32, 64, (c, m) => {
+    c.fillStyle = m('gold', 120); c.fillRect(15, 20, 3, 44); c.fillRect(8, 60, 17, 3); c.fillRect(5, 20, 23, 3);
+    for (const x of [5, 15, 25]) { c.fillStyle = m('wax', 140); c.fillRect(x, 11, 4, 9); }
+    for (const x of [7, 17, 27]) { ell(c, x, 7, 2, 3.5, m.f('#ffb040')); c.fillStyle = m.f('#fff0c0'); c.fillRect(x - 1, 7, 1, 2); }
+  }, { round: 3 });
 }
 function armchair() {
-  return sculpt(48, 48, c => {
-    c.fillStyle = lin(c, 0, 8, 0, 46, ['#5a1a2a', '#2a0a14']); c.fillRect(10, 8, 28, 26);
-    c.fillStyle = '#4a1422'; c.fillRect(6, 24, 36, 14); c.fillStyle = '#6a2232'; c.fillRect(6, 22, 7, 16); c.fillRect(35, 22, 7, 16);
-    c.fillStyle = '#2a160a'; c.fillRect(8, 38, 3, 9); c.fillRect(37, 38, 3, 9);
+  return bake(48, 48, (c, m) => {
+    c.fillStyle = m('velvet', 100); c.fillRect(10, 6, 28, 28);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) ell(c, 17 + i * 7, 14 + j * 8, 1, 1, m('gold', 105));
+    c.fillStyle = m('velvet', 130); c.fillRect(7, 26, 34, 12);
+    c.fillStyle = m('velvet', 150, 0.05); c.fillRect(4, 20, 8, 18); c.fillRect(36, 20, 8, 18);
+    c.fillStyle = m('wood', 140); c.fillRect(7, 38, 3, 9); c.fillRect(38, 38, 3, 9);
   });
 }
 function clock() {
-  return sculpt(32, 64, c => {
-    c.fillStyle = lin(c, 8, 0, 24, 0, ['#2a160a', '#4a2a14', '#2a160a']); c.fillRect(8, 4, 16, 60);
-    ell(c, 16, 14, 6, 6, '#c8c0a8'); stroke(c, [16, 14, 16, 10], '#100808', 1); stroke(c, [16, 14, 19, 15], '#100808', 1);
-    c.fillStyle = '#100808'; c.fillRect(12, 26, 8, 28); ell(c, 16, 46, 3, 3, '#c89a3a');
+  return bake(32, 64, (c, m) => {
+    c.fillStyle = m('wood', 120); c.fillRect(8, 6, 16, 58); poly(c, [6, 8, 16, 0, 26, 8], m('wood', 125, 0.1));
+    ell(c, 16, 16, 6, 6, m('wax', 140)); stroke(c, [16, 16, 16, 12], m('ink', 150), 1); stroke(c, [16, 16, 19, 17], m('ink', 150), 1);
+    c.fillStyle = m('void', 130); c.fillRect(12, 28, 8, 26); ell(c, 16, 46, 3, 3, m('gold', 140));
   });
 }
 function lamp() {
-  return sculpt(32, 64, c => {
-    c.fillStyle = '#1a1a22'; c.fillRect(15, 22, 3, 42); c.fillRect(11, 61, 11, 3);
-    c.fillStyle = '#2a2a34'; c.fillRect(10, 8, 13, 3); c.fillRect(10, 22, 13, 2); c.fillRect(10, 8, 2, 16); c.fillRect(21, 8, 2, 16);
-    poly(c, [9, 8, 16, 2, 24, 8], '#2a2a34');
-  }, c => { c.fillStyle = '#ffc060'; c.fillRect(12, 11, 9, 11); ell(c, 16.5, 16, 2, 3, '#fff0c0'); });
+  return bake(32, 64, (c, m) => {
+    c.fillStyle = m('iron', 120); c.fillRect(15, 22, 3, 42); c.fillRect(10, 61, 13, 3);
+    c.fillStyle = m.f('#ffc060'); c.fillRect(12, 10, 9, 12); c.fillStyle = m.f('#fff0c0'); c.fillRect(15, 13, 3, 5);
+    c.fillStyle = m('iron', 140); c.fillRect(10, 8, 13, 3); c.fillRect(10, 22, 13, 2); c.fillRect(10, 8, 2, 16); c.fillRect(21, 8, 2, 16);
+    poly(c, [9, 8, 16, 2, 24, 8], m('iron', 145));
+  });
 }
 function brazier() {
-  return sculpt(32, 64, c => {
-    c.fillStyle = '#2a2a34'; c.fillRect(15, 34, 3, 30); c.fillRect(9, 61, 15, 3);
-    poly(c, [6, 26, 26, 26, 22, 36, 10, 36], '#3a3a46');
-  }, c => { poly(c, [8, 27, 12, 12, 15, 20, 17, 6, 20, 18, 22, 14, 24, 27], '#ff7020'); poly(c, [11, 27, 14, 18, 17, 22, 19, 14, 21, 27], '#ffd060'); });
+  return bake(32, 64, (c, m) => {
+    c.fillStyle = m('iron', 120); c.fillRect(15, 34, 3, 30); c.fillRect(9, 61, 15, 3);
+    poly(c, [6, 26, 26, 26, 22, 36, 10, 36], m('iron', 140));
+    poly(c, [8, 27, 12, 12, 15, 20, 17, 5, 20, 18, 22, 13, 24, 27], m.f('#ff7020')); poly(c, [11, 27, 14, 18, 17, 22, 19, 14, 21, 27], m.f('#ffd060'));
+  });
 }
 
-/** Build every sprite. Called once at start-up. */
+// ------------------------------------------------------------------------------------------- solid props (levels)
+function log() {
+  return bake(72, 28, (c, m) => {
+    ell(c, 36, 17, 32, 9, m('wood', 120, -0.05));
+    for (let i = 0; i < 5; i++) stroke(c, [10 + i * 12, 11, 16 + i * 12, 22], m('wood', 120, -0.25), 1);
+    ell(c, 66, 17, 5, 8, m('wood', 150, 0.2)); ell(c, 66, 17, 2.5, 4, m('wood', 152, -0.1));
+    for (const [x, w] of [[20, 10], [44, 8]]) ell(c, x, 10, w, 2.5, m('moss', 160));
+    ell(c, 30, 20, 3, 2, m.e('#5ae0c8')); ell(c, 50, 22, 2, 1.5, m.e('#5ae0c8'));
+  });
+}
+function table() {
+  return bake(64, 40, (c, m) => {
+    c.fillStyle = m('wood', 100); c.fillRect(8, 14, 4, 26); c.fillRect(52, 14, 4, 26);
+    poly(c, [2, 10, 62, 10, 60, 16, 4, 16], m('wood', 130, 0.1)); c.fillStyle = m('wood', 135, -0.15); c.fillRect(4, 16, 56, 3);
+    c.fillStyle = m('wood', 140); c.fillRect(14, 16, 4, 24); c.fillRect(46, 16, 4, 24);
+    c.fillStyle = m('wax', 150); c.fillRect(42, 3, 3, 7); ell(c, 43.5, 1.5, 1.5, 2, m.f('#ffc060'));
+    poly(c, [14, 10, 18, 4, 28, 4, 30, 10], m('glass', 150)); c.fillStyle = m('paper', 152); c.fillRect(34, 8, 6, 2);
+  }, { round: 3 });
+}
+function sarcophagus() {
+  return bake(72, 40, (c, m) => {
+    poly(c, [4, 16, 68, 16, 66, 40, 6, 40], m('stone', 110));
+    for (let i = 0; i < 4; i++) { c.fillStyle = m('stone', 112, -0.25); c.fillRect(10 + i * 15, 22, 10, 12); }
+    poly(c, [2, 12, 70, 12, 68, 18, 4, 18], m('stone', 130, 0.1));
+    ell(c, 36, 10, 26, 5, m('marble', 150));                                                                     // the carved figure on the lid
+    ell(c, 12, 9, 5, 4, m('marble', 155, 0.1)); stroke(c, [26, 7, 32, 9, 26, 11], m('marble', 160, -0.1), 1);
+    stroke(c, [40, 5, 54, 5], m('moss', 165), 1);
+  }, { round: 4 });
+}
+function statue() {
+  return bake(48, 96, (c, m) => {
+    c.fillStyle = m('stone', 100); c.fillRect(8, 78, 32, 18); c.fillStyle = m('stone', 105, 0.1); c.fillRect(6, 76, 36, 4);
+    poly(c, [24, 14, 34, 24, 36, 50, 38, 76, 10, 76, 12, 50, 14, 24], m('marble', 130));                       // robed figure
+    for (let i = 0; i < 3; i++) stroke(c, [18 + i * 6, 40, 16 + i * 7, 74], m('marble', 130, -0.2), 1);
+    ell(c, 24, 12, 7, 8, m('marble', 150, 0.05)); poly(c, [16, 8, 24, 0, 32, 8, 30, 12, 18, 12], m('marble', 152, -0.1));
+    stroke(c, [14, 26, 6, 40, 4, 22], m('marble', 160), 4);                                                     // a hand raised in warning
+    ell(c, 21, 12, 1.5, 1.5, m('void', 170)); ell(c, 27, 12, 1.5, 1.5, m('void', 170));
+    for (const [x, y] of [[30, 30], [20, 56], [34, 66]]) { c.fillStyle = m('moss', 175); c.fillRect(x, y, 3, 4); }
+  });
+}
+function bookcase() {
+  return bake(64, 80, (c, m) => {
+    c.fillStyle = m('wood', 100); c.fillRect(2, 2, 60, 78); c.fillStyle = m('void', 105); c.fillRect(6, 6, 52, 70);
+    const cols = ['velvet', 'robe', 'leather', 'moss', 'crimson', 'cloth', 'gold'];
+    for (let s = 0; s < 4; s++) {
+      let x = 7;
+      for (let i = 0; x < 56; i++) { const bw = 3 + ((s * 7 + i * 3) % 4), bh = 12 + ((s + i * 5) % 5); if (x + bw > 57) break; c.fillStyle = m(cols[(s * 3 + i) % 7], 120 + (i % 3) * 4); c.fillRect(x, 6 + s * 18 + 16 - bh, bw, bh); x += bw + ((i % 5) === 3 ? 2 : 0); }
+      c.fillStyle = m('wood', 140); c.fillRect(4, 22 + s * 18, 56, 3);
+    }
+    c.fillStyle = m('wood', 145, 0.1); c.fillRect(0, 0, 64, 4); c.fillRect(0, 0, 4, 80); c.fillRect(60, 0, 4, 80);
+  }, { round: 3 });
+}
+function pew() {
+  return bake(72, 40, (c, m) => {
+    c.fillStyle = m('wood', 100); c.fillRect(4, 2, 64, 16); for (let i = 0; i < 3; i++) { c.fillStyle = m('wood', 102, -0.2); c.fillRect(4, 6 + i * 4, 64, 1); }
+    c.fillStyle = m('wood', 130, 0.05); c.fillRect(2, 18, 68, 6);
+    c.fillStyle = m('wood', 140); c.fillRect(4, 24, 5, 16); c.fillRect(63, 24, 5, 16); c.fillRect(2, 0, 7, 26); c.fillRect(63, 0, 7, 26);
+    ell(c, 5.5, 2, 3.5, 3, m('wood', 150, 0.15)); ell(c, 66.5, 2, 3.5, 3, m('wood', 150, 0.15));
+  }, { round: 3 });
+}
+function altar() {
+  return bake(64, 48, (c, m) => {
+    c.fillStyle = m('stone', 110); c.fillRect(6, 18, 52, 30);
+    poly(c, [2, 14, 62, 14, 60, 20, 4, 20], m('stone', 130, 0.1));
+    c.fillStyle = m('velvet', 140); c.fillRect(20, 14, 24, 30); c.fillStyle = m('gold', 145); c.fillRect(20, 40, 24, 3);
+    ell(c, 32, 28, 5, 5, m.e('#ff3a2a')); ell(c, 32, 28, 2, 2, m.e('#ffd0a0'));                                  // an eye sigil
+    for (const x of [9, 15, 49, 55]) { c.fillStyle = m('wax', 150); c.fillRect(x, 6, 3, 8); ell(c, x + 1.5, 4, 1.5, 2.5, m.f('#ffb040')); }
+    c.fillStyle = m('crimson', 135); c.fillRect(8, 20, 3, 18); c.fillRect(52, 22, 2, 12);
+  }, { round: 4 });
+}
+function tombstone() {
+  return bake(40, 48, (c, m) => {
+    poly(c, [6, 48, 6, 14, 20, 4, 34, 14, 34, 48], m('stone', 120)); ell(c, 20, 14, 14, 10, m('stone', 120));
+    c.fillStyle = m('stone', 125, -0.3); c.fillRect(12, 20, 16, 1); c.fillRect(12, 24, 12, 1); c.fillRect(12, 28, 14, 1);
+    poly(c, [6, 30, 12, 26, 14, 34, 8, 40], m('moss', 140)); for (let i = 0; i < 6; i++) poly(c, [3 + i * 6, 48, 5 + i * 6, 41, 7 + i * 6, 48], m('moss', 150));
+  });
+}
+function barrel() {
+  return bake(36, 44, (c, m) => {
+    ell(c, 18, 22, 15, 21, m('wood', 120));
+    for (let i = 0; i < 5; i++) stroke(c, [8 + i * 5, 4, 7 + i * 5.5, 40], m('wood', 120, -0.2), 1);
+    for (const y of [8, 36]) { c.fillStyle = m('iron', 140); c.fillRect(3, y, 30, 3); }
+    ell(c, 18, 3, 12, 3, m('wood', 150, 0.15));
+  }, { round: 5 });
+}
+function cage() {
+  return bake(56, 80, (c, m) => {
+    stroke(c, [28, 0, 28, 8], m('iron', 100), 2);
+    ell(c, 28, 74, 24, 5, m('iron', 110)); ell(c, 28, 12, 22, 5, m('iron', 110));
+    stroke(c, [24, 60, 20, 72], m('bone', 100), 3); ell(c, 30, 64, 6, 5, m('bone', 104));                         // what is left inside
+    ell(c, 28, 69, 4, 4, m('bone', 106)); ell(c, 26, 69, 1, 1, m('void', 108)); ell(c, 30, 69, 1, 1, m('void', 108));
+    for (let i = 0; i < 7; i++) { const x = 6 + i * 7.3; stroke(c, [x, 12, x, 74], m('iron', 150 + (i % 2) * 6), 2); }
+    c.fillStyle = m('iron', 160); c.fillRect(4, 36, 48, 2);
+  }, { round: 2 });
+}
+
+// ------------------------------------------------------------------------- set dressing (cosmetic, never blocking)
+const tuft = () => bake(24, 16, (c, m) => { for (let i = 0; i < 7; i++) poly(c, [3 + i * 3, 16, 4 + i * 3 + (i % 3 - 1) * 2, 3 + (i % 3) * 3, 6 + i * 3, 16], m('moss', 120 + i)); });
+const shrooms = () => bake(20, 16, (c, m) => { for (const [x, h, r] of [[5, 8, 4], [12, 11, 5], [16, 6, 3]]) { c.fillStyle = m('wax', 120); c.fillRect(x - 1, 16 - h, 2, h); ell(c, x, 16 - h, r, r * 0.6, m.e(x === 12 ? '#9affe8' : '#5ae0c8')); } }, { round: 2 });
+const roots = () => bake(32, 12, (c, m) => { curve(c, [0, 10, 12, 2, 20, 9], m('wood', 120), 3); curve(c, [10, 11, 22, 4, 32, 10], m('wood', 125), 2); });
+const books = () => bake(24, 14, (c, m) => { poly(c, [2, 14, 4, 8, 16, 7, 15, 14], m('velvet', 120)); poly(c, [8, 9, 18, 2, 23, 6, 13, 12], m('robe', 130)); c.fillStyle = m('wax', 135); c.fillRect(10, 8, 6, 1); });
+const vase = () => bake(24, 16, (c, m) => { ell(c, 8, 12, 6, 4, m('porcelain', 120)); poly(c, [12, 14, 22, 10, 23, 14], m('porcelain', 125, -0.1)); poly(c, [14, 9, 18, 6, 20, 9], m('porcelain', 126)); });
+const stubs = () => bake(16, 16, (c, m) => { for (const [x, h] of [[4, 6], [10, 9]]) { c.fillStyle = m('wax', 120); c.fillRect(x - 1, 16 - h, 3, h); ell(c, x, 14 - h, 1.2, 2, m.f('#ffb040')); } });
+const skulls = () => bake(24, 16, (c, m) => { for (const [x, y] of [[6, 12], [16, 12], [11, 6]]) { ell(c, x, y, 5, 4.5, m('bone', 120 + y)); ell(c, x - 2, y, 1.2, 1.2, m('void', 140 + y)); ell(c, x + 2, y, 1.2, 1.2, m('void', 140 + y)); } });
+const rubble = () => bake(24, 12, (c, m) => { for (const [x, y, r] of [[5, 9, 4], [12, 8, 5], [19, 10, 3]]) ell(c, x, y, r, r * 0.7, m('stone', 120 + x)); });
+export const DRESSING = { forest: ['tuft', 'tuft', 'shrooms', 'roots'], mansion: ['books', 'vase', 'stubs'], crypt: ['skulls', 'rubble', 'bones', 'stubs'] };
+
+/** Pick the frame for an enemy's animation state. a: { hurt, atk, die (0..1, 1 = corpse), walking, heal, raise }, t: ms. */
+export function enemyFrame(spr, a, t, phase = 0) {
+  const F = spr.frames; if (!F) return spr.img;
+  if (a.die > 0 || a.dead) { const d = F.death; return d[Math.min(d.length - 1, Math.floor((a.die || 1) * d.length))]; }
+  if (a.hurt > 0) return F.hurt[0];
+  if (a.summon > 0 && F.summon) return F.summon[0];
+  if (a.atk > 0) { const k = F.attack; return a.atk > 0.6 ? k[0] : k[Math.min(k.length - 1, 1 + (a.atk < 0.25 && k.length > 2 ? 1 : 0))]; }
+  if (a.walking) return F.walk[((t / 90) | 0) & 3];
+  return F.idle[(((t + phase * 137) / 520) | 0) & 1];
+}
+
+/** Build every sprite. Called once at start-up; the rest of the enemy frames finish in the background. */
 export function buildSprites() {
-  return {
-    ghoul: { img: ghoul(), h: 0.82 }, hound: { img: hound(), h: 0.72 }, cultist: { img: cultist(), h: 0.86 },
-    shade: { img: shade(), h: 0.9 }, servant: { img: servant(), h: 0.88 }, drowned: { img: drowned(), h: 0.9 },
-    mass: { img: mass(), h: 0.75 }, priest: { img: priest(), h: 0.92 },
-    stag: { img: stag(), h: 1.35 }, widow: { img: widow(), h: 1.3 }, waiter: { img: waiter(), h: 1.2 },
+  const jobs = [];
+  const enemy = (look, h) => { const r = bakeEnemyFirst(look); jobs.push(...r.jobs); return { img: r.img, h, frames: r.frames, eye: ROLE_EYE[r.role], w: r.img.w }; };
+  const SPR = {
+    ghoul: enemy('ghoul', 0.86), hound: enemy('hound', 0.6), cultist: enemy('cultist', 0.92),
+    shade: enemy('shade', 0.95), servant: enemy('servant', 0.92), drowned: enemy('drowned', 0.94),
+    mass: enemy('mass', 0.72), priest: enemy('priest', 0.98),
+    stag: enemy('stag', 1.4), widow: enemy('widow', 1.4), waiter: enemy('waiter', 1.3),
     chest: { img: chest(false), h: 0.42 }, chestOpen: { img: chest(true), h: 0.42 },
-    keyBrass: { img: key('#e0b040'), h: 0.2 }, keyBone: { img: key('#e8e0cc'), h: 0.2 },
+    keyBrass: { img: key('gold'), h: 0.2 }, keyBone: { img: key('bone'), h: 0.2 },
     bullets: { img: ammo(), h: 0.28 }, shells: { img: shells(), h: 0.26 },
-    shotgun: { img: longGun('#5a5e6a', '#6a3a1a', true), h: 0.22 }, rifle: { img: longGun('#8a8e9a', '#5a3014', false), h: 0.22 },
-    banish: { img: page('#a0ff90'), h: 0.3 }, flame: { img: page('#ff5020'), h: 0.3 }, leech: { img: page('#ff2040'), h: 0.3 }, dread: { img: page('#a060ff'), h: 0.3 }, medkit: { img: medkit(), h: 0.28 }, cartridges: { img: cartridges(), h: 0.28 },
+    shotgun: { img: longGun(true), h: 0.22 }, rifle: { img: longGun(false), h: 0.22 },
+    banish: { img: page('#a0ff90'), h: 0.3 }, flame: { img: page('#ff5020'), h: 0.3 }, leech: { img: page('#ff2040'), h: 0.3 }, dread: { img: page('#a060ff'), h: 0.3 },
+    medkit: { img: medkit(), h: 0.28 }, cartridges: { img: cartridges(), h: 0.28 },
     grave: { img: grave(), h: 0.55 }, stump: { img: stump(), h: 0.6 }, bones: { img: bones(), h: 0.25 },
-    candles: { img: candles(), h: 0.75, light: [1.0, 0.6, 0.25] }, armchair: { img: armchair(), h: 0.5 }, clock: { img: clock(), h: 0.95 },
+    candles: { img: candles(), h: 0.75, light: [1.0, 0.6, 0.25] }, armchair: { img: armchair(), h: 0.5 }, clock: { img: clock(), h: 0.8 },
     brazier: { img: brazier(), h: 0.7, light: [1.1, 0.5, 0.18] }, lamp: { img: lamp(), h: 0.8, light: [0.9, 0.62, 0.3] },
+    // solid props placed by the level designer (blocking, see-through)
+    log: { img: log(), h: 0.3, prop: 1 }, table: { img: table(), h: 0.45, prop: 1 }, sarcophagus: { img: sarcophagus(), h: 0.5, prop: 1 },
+    statue: { img: statue(), h: 1.15, prop: 1 }, bookcase: { img: bookcase(), h: 1.0, prop: 1 }, pew: { img: pew(), h: 0.45, prop: 1 },
+    altar: { img: altar(), h: 0.55, prop: 1, light: [1.0, 0.45, 0.2], lightR: 3.5 }, tombstone: { img: tombstone(), h: 0.6, prop: 1 },
+    barrel: { img: barrel(), h: 0.5, prop: 1 }, cage: { img: cage(), h: 0.95, prop: 1 },
+    // cosmetic set dressing (realm.js scatters it with an art RNG)
+    tuft: { img: tuft(), h: 0.14 }, shrooms: { img: shrooms(), h: 0.14 }, roots: { img: roots(), h: 0.09 }, books: { img: books(), h: 0.11 }, vase: { img: vase(), h: 0.12 },
+    stubs: { img: stubs(), h: 0.13 }, skulls: { img: skulls(), h: 0.13 }, rubble: { img: rubble(), h: 0.09 },
   };
+  // finish the enemy frames in small slices so start-up stays fast
+  const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 8) jobs.shift()(); if (jobs.length) setTimeout(step, 0); };
+  setTimeout(step, 30);
+  Object.defineProperty(SPR, 'pending', { get: () => jobs.length });                 // frames still to bake
+  Object.defineProperty(SPR, 'finish', { value: () => { while (jobs.length) jobs.shift()(); } });
+  return SPR;
 }

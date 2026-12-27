@@ -1,10 +1,11 @@
 // Presents the 240-pixel-wide game canvas through a CRT: curved corners, scanlines, aperture grille, bloom,
-// colour fringing, vignette and noise. The shader is carried over from One-Armed Hero. Falls back to a plain
-// pixelated canvas when WebGL is missing.
+// colour fringing, vignette and noise, a tone curve with lifted purple-black shadows and a saturation lift.
+// present(canvas, { shake: [x, y], tint: [r,g,b], flash: 0..1 (white add), aberr: chroma px (default 0.35),
+// bloom: extra bloom (0 = 0.6 base) }). Falls back to a plain pixelated canvas when WebGL is missing.
 
 const VS = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv=aPos*.5+.5; gl_Position=vec4(aPos,0.,1.); }`;
 const FS_BRIGHT = `precision mediump float; uniform sampler2D uTex; varying vec2 vUv;
-void main(){ vec3 c=texture2D(uTex,vec2(vUv.x,1.-vUv.y)).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.5,.95,l),1.); }`;
+void main(){ vec3 c=texture2D(uTex,vec2(vUv.x,1.-vUv.y)).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.62,.95,l),1.); }`;
 const FS_BLUR = `precision mediump float; uniform sampler2D uTex; uniform vec2 uDir; varying vec2 vUv;
 void main(){ vec3 c=texture2D(uTex,vUv).rgb*.227;
   c+=(texture2D(uTex,vUv+uDir*1.385).rgb+texture2D(uTex,vUv-uDir*1.385).rgb)*.316;
@@ -12,6 +13,7 @@ void main(){ vec3 c=texture2D(uTex,vUv).rgb*.227;
 const FS_CRT = `precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uSrc; uniform vec2 uOut; uniform float uTime;
 uniform float uCurve; uniform float uScan; uniform float uMask; uniform float uBloomAmt; uniform vec2 uShake; uniform vec3 uTint;
+uniform float uAberr; uniform float uFlash; uniform vec3 uLift;
 varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
@@ -22,7 +24,7 @@ void main(){
   float inside=edge.x*edge.y;
   vec2 p=vec2(uv.x,1.-uv.y)*uSrc; vec2 f=fract(p); vec2 k=uOut/uSrc;
   vec2 t=floor(p)+clamp((f-.5)*k,-.5,.5)+.5; vec2 s=t/uSrc;
-  vec2 ab=vec2(c.x,-c.y)*.6/uSrc;
+  vec2 ab=vec2(c.x,-c.y)*uAberr/uSrc;
   vec3 col=vec3(texture2D(uScene,s+ab).r, texture2D(uScene,s).g, texture2D(uScene,s-ab).b);
   col+=texture2D(uBloom,uv).rgb*uBloomAmt;
   float scan=.5+.5*cos(6.2831853*p.y);
@@ -32,7 +34,10 @@ void main(){
   col*=1.-.22*pow(r2*.5,1.8);
   col*=.97+.03*sin(uTime*7.)+.035*(hash(uv*uOut+uTime)-.5);
   col=mix(col,uTint,clamp(length(uTint),0.,.6)*.5);
-  gl_FragColor=vec4(col*1.18*inside,1.);
+  col=mix(col,smoothstep(0.,1.,col),.4); col=uLift+(1.-uLift)*col;                 // tone curve: purple-black shadows, firmer mids
+  col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.12);                                // saturation lift
+  col+=uFlash;
+  gl_FragColor=vec4(col*1.15*inside,1.);
 }`;
 
 function program(gl, fs) {
@@ -90,7 +95,9 @@ export function createPresenter(out) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene); gl.uniform1i(c.u.uScene, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, F.b1.tex); gl.uniform1i(c.u.uBloom, 1);
     gl.uniform2f(c.u.uSrc, SW, SH); gl.uniform2f(c.u.uOut, v.w, v.h); gl.uniform1f(c.u.uTime, performance.now() / 1000);
-    gl.uniform1f(c.u.uCurve, crt ? 0.03 : 0); gl.uniform1f(c.u.uScan, crt ? 0.3 : 0); gl.uniform1f(c.u.uMask, crt ? 0.14 : 0); gl.uniform1f(c.u.uBloomAmt, 0.75);
+    const phone = v.h / SH < 3;   // fewer device pixels per game pixel: lighter scanlines and grille (they moire)
+    gl.uniform1f(c.u.uCurve, crt ? 0.03 : 0); gl.uniform1f(c.u.uScan, crt ? (phone ? 0.22 : 0.28) : 0); gl.uniform1f(c.u.uMask, crt ? (phone ? 0.10 : 0.14) : 0);
+    gl.uniform1f(c.u.uBloomAmt, 0.6 + (fx.bloom || 0)); gl.uniform1f(c.u.uAberr, crt ? (fx.aberr ?? 0.35) : 0); gl.uniform1f(c.u.uFlash, fx.flash || 0); gl.uniform3f(c.u.uLift, 0.035, 0.028, 0.05);
     gl.uniform2f(c.u.uShake, fx.shake ? fx.shake[0] : 0, fx.shake ? fx.shake[1] : 0);
     gl.uniform3f(c.u.uTint, ...(fx.tint || [0, 0, 0]));
     const loc = gl.getAttribLocation(c.p, 'aPos'); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
