@@ -15,7 +15,9 @@ const H = a => a.map(c => hex(c));
 /** Material ramps, dark to light. Shadows lean cool, highlights warm. */
 export const MATS = {
   skin:     { ramp: H(['#141a16', '#26332a', '#3e5240', '#5e7a58', '#8aa278', '#bccb98']) },
-  hand:     { ramp: H(['#2a1210', '#5a2c20', '#96583a', '#cc8c62', '#f0c096', '#ffe4c4']) },
+  hand:     { ramp: H(['#2c1414', '#5e3026', '#935640', '#c08060', '#e2ab84', '#f8d2ae']) },
+  nail:     { ramp: H(['#6a3c30', '#b07c62', '#dcae92', '#f6d8c0', '#ffeede']) },
+  coat:     { ramp: H(['#0c0a14', '#1a1726', '#2b2740', '#403b5e', '#5c5680', '#7e78a4']) },
   bone:     { ramp: H(['#2a2018', '#5a4c38', '#9a8a68', '#cfc29c', '#f2ead0']), spec: 1 },
   fur:      { ramp: H(['#0c0a12', '#1c1626', '#2e2440', '#463860', '#66548a', '#8a78b0']) },
   robe:     { ramp: H(['#0e0814', '#1e1030', '#34204e', '#4e3272', '#6e4a96', '#9070bc']) },

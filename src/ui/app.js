@@ -497,7 +497,7 @@ export function startApp() {
   /** Take the strike: tracers from the reels, the weapon, then the events (and the enemies' turn). */
   async function commit(pend) {
     const L = run.level, tgt = pend.target === null ? null : L.enemies.find(e => e.id === pend.target && !e.dead) || null;
-    if (pend.mode === 'attack') weaponFire(pend.weapon);
+    if (pend.mode === 'attack') { focus = L_ENEMY(pend.target); focusUntil = now + 950; weaponFire(pend.weapon); }
     const out = applyStrike(run, pend);
     saveRound(S.inFreeSpins(wallet) ? null : null); saveRun();
     if (out.fx) {
@@ -516,6 +516,10 @@ export function startApp() {
     } else rowHits = [];
     await runEventsInline(out.ev);
   }
+  // the enemy just struck keeps the hunter's eye until the blow has been seen, even if it died
+  let focus = null, focusUntil = 0;
+  const L_ENEMY = id => (id === null ? null : run.level.enemies.find(e => e.id === id) || null);
+  const focused = () => (focus && now < focusUntil && run.level.enemies.includes(focus) ? focus : null);
   async function runEventsInline(ev) { pace = paceFor(ev); for (const e of ev) await playEvent(e); pace = 1; }
 
   /** Finish a round the page was closed in the middle of: take a pending strike, then play out free spins. */
@@ -732,7 +736,7 @@ export function startApp() {
     if (cam.base !== cam.ta) { const k = Math.min(1, (now - cam.ts) / 150); cam.base = cam.as + (cam.ta - cam.as) * ease(k); if (k >= 1) cam.base = cam.ta; }
     // a glance: the head turns a little toward a target near the edge of the view, so what can be hit can be seen
     let look = 0;
-    const eye = scene === 'play' && !run.over && cam.base === cam.ta ? (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target && !e.dead) : G.currentTarget(run, 12)) : null;
+    const eye = scene === 'play' && !run.over && cam.base === cam.ta ? focused() || (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target && !e.dead) : G.currentTarget(run, 12)) : null;
     if (eye) {
       const a = A(eye), dx = a.x - cam.x, dy = a.y - cam.y, off = Math.atan2(-dx * Math.sin(cam.base) + dy * Math.cos(cam.base), dx * Math.cos(cam.base) + dy * Math.sin(cam.base));
       if (Math.abs(off) > 0.36 && Math.abs(off) < 1.2) look = Math.sign(off) * Math.min(0.45, Math.abs(off) - 0.36);
@@ -847,7 +851,7 @@ export function startApp() {
     if (storm || viewDue(L)) { lastView = now; view.render({ L, ...RG, ambient: storm ? RG.ambient.map((v, i) => v + storm * [0.5, 0.55, 0.75][i]) : RG.ambient, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now }); v32.set(view.buf); }
     ctx.putImageData(vimg, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
-    const inReach = new Set(G.targets(run)), chosen = scene === 'play' && !run.over ? (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target) : G.currentTarget(run, 12)) : null;
+    const inReach = new Set(G.targets(run)), chosen = scene === 'play' && !run.over ? focused() || (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target) : G.currentTarget(run, 12)) : null;
     collectRects(L);
     drawThreats(L);
     // the hunter's weapon (after the floor marks, before the HUD)
@@ -1062,7 +1066,7 @@ export function startApp() {
   };
   function drawTargetPlate(e, okReach) {
     const D = ENEMIES[e.type], role = D.role, rc = ROLE_COL(role), wk = WEAPONS[SW ? SW.pend.weapon : run.weapon].kind;
-    const it = e.awake ? INTENT_TEXT(e.intent) : ['ASLEEP', false];
+    const it = e.dead ? ['SLAIN', false] : e.awake ? INTENT_TEXT(e.intent) : ['ASLEEP', false];
     const tell = wrap(e.elite ? ELITES[e.elite].desc : D.tell || '', 176)[0];
     const h = 38 + (tell ? 9 : 0), x = 4, y = 4, w = 182; plateH = h + 4; lastPlateH = plateH;
     ctx.fillStyle = 'rgba(7,4,11,0.72)'; ctx.fillRect(x, y, w, h);
@@ -1090,7 +1094,7 @@ export function startApp() {
     if (it) {
       const ic = e.intent ? INTENT_ICON[e.intent.kind] : 'idle';
       drawIcon(ctx, ic || 'idle', x + 8, y + 28, it[1] ? '#ff4a3a' : DIM);
-      text(ctx, okReach ? it[0] : it[0] + ' • OUT OF REACH', x + 15, y + 25, it[1] ? '#ff7a6a' : '#c8bce0', { style: 'outline' });
+      text(ctx, okReach || e.dead ? it[0] : it[0] + ' • OUT OF REACH', x + 15, y + 25, it[1] ? '#ff7a6a' : '#c8bce0', { style: 'outline' });
     }
     if (tell) text(ctx, tell, x + 4, y + 36, '#b8acd8', { style: 'outline' });
   }
