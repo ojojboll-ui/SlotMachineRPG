@@ -130,17 +130,17 @@ export function createScreens(D) {
     ctx.fillStyle = '#1a0604'; ctx.fillRect(VW / 2 - 50, H - 59, 100, 12);
     led('CREDIT ' + Math.round(wallet.balance).toLocaleString('en-US'), VW / 2, H - 56);
     text(ctx, 'DEMO PLAY • NO REAL MONEY • RTP 96.00%', VW / 2, H - 26, DIM, { align: 'center' });
-    text(ctx, 'ARROWS/WASD MOVE • SPACE ATTACK • H MEDKIT', VW / 2, H - 14, '#6a5a8e', { align: 'center' });
+    text(ctx, matchMedia('(pointer: coarse)').matches ? 'TAP AN ENEMY TO AIM AT IT' : 'WASD MOVE • SPACE ATTACK • H HEAL', VW / 2, H - 14, '#6a5a8e', { align: 'center' });
     // blinds between pages
     wipe(inPage > PAGE_MS - WIPE_MS ? (inPage - (PAGE_MS - WIPE_MS)) / WIPE_MS : inPage < WIPE_MS && now > PAGE_MS ? 1 - inPage / WIPE_MS : 0);
   }
   function pageHow(H) {
     text(ctx, 'HOW TO PLAY', VW / 2, 108, TEXT, { align: 'center', style: 'display', scale: 2, preset: 'gold' });
-    const rows = [['sword', 'WALKING COSTS NO SPIN', 'But when you step, the dark moves too.'], ['fire', 'EVERY FIGHT IS A SPIN', 'The middle row strikes your target.'], ['crown', 'EVERY CHEST IS A SPIN', 'Keys, rounds and black magic inside.']];
+    const rows = [['sword', 'WALKING COSTS NO SPIN', 'But when you step, the dark moves too.'], ['fire', 'EVERY FIGHT IS A SPIN', 'The middle row strikes your target.'], ['chest', 'EVERY CHEST IS A SPIN', 'Keys, rounds and black magic inside.']];
     const gap = Math.min(52, (H - 240) / 3);
     rows.forEach(([s, t, sub], i) => {
       const y = 132 + i * gap;
-      ctx.drawImage(SYM[s], 20, y);
+      if (s === 'chest') ctx.drawImage(beastC.chest || (beastC.chest = toCanvas(SPR.chest.img)), 18, y - 4, 36, 36); else ctx.drawImage(SYM[s], 20, y);
       text(ctx, t, 58, y + 4, BRASS[3], { style: 'outline' });
       wrap(sub, 160).slice(0, 2).forEach((l, j) => text(ctx, l, 58, y + 15 + j * 9, '#c8bce0', { style: 'outline' }));
     });

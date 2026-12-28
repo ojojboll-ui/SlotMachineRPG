@@ -329,7 +329,7 @@ export function buildSprites() {
     ghoul: enemy('ghoul', 0.86), hound: enemy('hound', 0.6), cultist: enemy('cultist', 0.92),
     shade: enemy('shade', 0.95), servant: enemy('servant', 0.92), drowned: enemy('drowned', 0.94),
     mass: enemy('mass', 0.72), priest: enemy('priest', 0.98),
-    stag: enemy('stag', 1.4), widow: enemy('widow', 1.4), waiter: enemy('waiter', 1.3),
+    stag: enemy('stag', 1.36), widow: enemy('widow', 1.34), waiter: enemy('waiter', 1.7),
     chest: { img: chest(false), h: 0.42 }, chestOpen: { img: chest(true), h: 0.42 },
     keyBrass: { img: key('gold'), h: 0.2 }, keyBone: { img: key('bone'), h: 0.2 },
     bullets: { img: ammo(), h: 0.28 }, shells: { img: shells(), h: 0.26 },

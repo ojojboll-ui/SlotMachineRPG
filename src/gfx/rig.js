@@ -235,21 +235,32 @@ const RIGS = {
     poly(c, [60, 20, 84, 20, 86, 30, 72, 26, 58, 30], m.g('hair', 210));                                       // the lace over the brow
   } },
 
+  // That Which Waits Below: one drowned eye under a crown of bone, a maw that opens upright, arms coiling out of the seal
   waiter: { w: 144, h: 144, role: 'summon', boss: true, draw(c, m, P, E) {
-    const sq = P.breath * 3, jw = 12 + P.jaw * 14, r = P.raise;
-    for (let i = 0; i < 9; i++) curve(c, [16 + i * 14, 110, i * 16 - 6 + P.legL * 6 * (i % 2 ? 1 : -1), 142, 10 + i * 15, 141], m('flesh', 80, -0.1), 7);   // tentacles
-    ell(c, 72, 84 - sq, 66, 50 + sq, m('flesh', 120));
-    ell(c, 50, 60 - sq, 30, 22, m('flesh', 124, 0.08)); ell(c, 96, 62 - sq, 28, 20, m('flesh', 125, 0.06)); ell(c, 72, 44 - sq, 26, 18, m('flesh', 128, 0.12));
-    for (let i = 0; i < 6; i++) curve(c, [30 + i * 16, 50, 26 + i * 17, 80, 34 + i * 15, 118], m('flesh', 122, -0.2), 1);
-    ell(c, 72, 98, 42, jw, m('void', 160, -0.5));                                                               // the maw
-    for (let i = 0; i < 13; i++) { poly(c, [36 + i * 5.6, 98 - jw + 3, 38.5 + i * 5.6, 98 - 2, 41 + i * 5.6, 98 - jw + 3], m('bone', 170)); poly(c, [38 + i * 5.2, 98 + jw - 3, 40.5 + i * 5.2, 98 + 4, 43 + i * 5.2, 98 + jw - 3], m('bone', 170, -0.1)); }
-    if (r) { stroke(c, [20, 70, 6, 40, 14, 18], m('flesh', 175), 6); stroke(c, [124, 70, 138, 40, 130, 18], m('flesh', 175), 6); }
-    const E7 = [[46, 52, 6], [98, 52, 6], [72, 40, 5], [28, 72, 4], [116, 72, 4], [58, 36, 3], [86, 36, 3]];
-    E7.forEach(([x, y, s], i) => {
-      if (P.shut || ((i + P.blink) % 4 === 0 && P.blink >= 0)) { stroke(c, [x - s, y - sq, x + s, y - sq], m('flesh', 150, -0.3), 2); return; }
-      ell(c, x, y - sq, s * 1.3, s, m('pale', 150)); c.fillStyle = m.e(E); c.fillRect(Math.round(x - s / 2), Math.round(y - s / 2 - sq), s, s);
-      c.fillStyle = m.e('#300010'); c.fillRect(Math.round(x), Math.round(y - s / 2 - sq), 1, s);
-    });
+    const sq = P.breath * 3, r = P.raise, jw = 8 + P.jaw * 9, up = r ? 14 : P.armL * 10;
+    const arm = (x0, y0, x1, y1, x2, y2, w, z, tone, suck) => {        // a tapering tentacle with pale suckers along it
+      for (let k = 0; k <= 22; k++) {
+        const t = k / 22, q = 1 - t, x = q * q * x0 + 2 * q * t * x1 + t * t * x2, y = q * q * y0 + 2 * q * t * y1 + t * t * y2;
+        ell(c, x, y, w * (1 - t * 0.78), w * (1 - t * 0.78), m('robe', z, tone));
+        if (suck && k % 3 === 1 && k < 19) ell(c, x + suck * w * 0.4 * q, y, w * 0.24 * (1 - t * 0.6), w * 0.24 * (1 - t * 0.6), m('drowned', z + 6, 0.2));
+      }
+    };
+    const s1 = P.legL * 5;
+    arm(38, 120, 2, 90 - up, 16 + s1, 28 - up, 10, 80, -0.12, 1); arm(106, 120, 142, 90 - up, 128 - s1, 28 - up, 10, 80, -0.12, -1);      // the two that reach
+    arm(50, 110, 22, 60 - up, 40 - s1, 14 - up * 0.4, 7, 74, -0.2, 1); arm(94, 110, 122, 60 - up, 104 + s1, 14 - up * 0.4, 7, 74, -0.2, -1);
+    for (let i = 0; i < 7; i++) { const x = 72 + (i - 3) * 9; poly(c, [x - 5, 34 - sq, x + (i - 3) * 3.4, 4 + Math.abs(i - 3) * 5 - sq, x + 5, 34 - sq], m('bone', 104)); }       // the crown
+    ell(c, 72, 92 - sq * 0.5, 45, 50 + sq, m('robe', 120)); ell(c, 72, 58 - sq, 34, 32, m('robe', 126, 0.06));
+    for (const k of [-1, 1]) { curve(c, [72 + k * 22, 78, 72 + k * 40, 98, 72 + k * 34, 134], m('robe', 124, -0.24), 2); ell(c, 72 + k * 34, 84, 7, 12, m('robe', 128, 0.08)); }
+    ell(c, 72, 53 - sq, 27, 21, m('robe', 140, -0.22));                                                         // the socket and the one great eye
+    if (P.shut) { ell(c, 72, 53 - sq, 25, 18, m('robe', 150, 0.05)); curve(c, [48, 54 - sq, 72, 64 - sq, 96, 54 - sq], m('ink', 160), 3); }
+    else {
+      ell(c, 72, 53 - sq, 24, 17, m('pale', 150, 0.08)); for (const [x, y] of [[52, 48], [55, 60], [92, 47], [90, 59]]) stroke(c, [x, y - sq, x + (72 - x) * 0.4, y + (53 - y) * 0.4 - sq], m('crimson', 152), 1);
+      ell(c, 72, 53 - sq, 12, 13, m.e(E)); ell(c, 72, 53 - sq, 8.5, 9.5, m.e('#ff9aff')); ell(c, 72, 53 - sq, 3, 11, m.e('#1a0018')); c.fillStyle = m.e('#ffffff'); c.fillRect(65, 45 - sq, 4, 3);
+    }
+    ell(c, 72, 105, jw + 4, 29, m('crimson', 145)); ell(c, 72, 105, jw, 26, m('void', 150, -0.5));                // the upright maw
+    for (let i = 0; i < 7; i++) for (const k of [-1, 1]) { const y = 84 + i * 7, e = jw * Math.sqrt(Math.max(0, 1 - ((y - 105) / 26) ** 2)); poly(c, [72 + k * (e + 1), y - 3, 72 + k * (e - 6), y, 72 + k * (e + 1), y + 3], m('bone', 170, 0.1)); }
+    [[44, 74, 3], [100, 74, 3], [38, 96, 2.5], [106, 96, 2.5], [50, 36, 2.5], [94, 36, 2.5]].forEach(([x, y, z], i) => { if (!P.shut && (i + P.blink) % 4 !== 0) { ell(c, x, y - sq, z + 1.5, z + 1, m('pale', 152)); ell(c, x, y - sq, z * 0.6, z * 0.8, m.e(E)); } });
+    arm(40, 134, 14, 126, 4 + s1, 141, 9, 180, 0.04, 0); arm(104, 134, 130, 126, 140 - s1, 141, 9, 180, 0.04, 0); arm(58, 136, 48, 128, 34 - s1, 141, 7, 184, 0.08, 0); arm(86, 136, 96, 128, 110 + s1, 141, 7, 184, 0.08, 0);
   } },
 };
 

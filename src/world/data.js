@@ -52,10 +52,10 @@ export const AMMO_NAMES = { bullets: 'rounds', shells: 'shells', cartridges: 'ca
 
 // Black magic. Found as pages of forbidden books; casting needs no spin but takes a turn.
 export const SPELLS = {
-  banish: { name: 'Sign of Banishing', short: 'BANISH', desc: '25 damage to your target.', dmg: 25, noise: 6 },
-  flame:  { name: 'Black Flame',       short: 'FLAME',  desc: '9 damage to every enemy you can see.', dmg: 9, all: true, noise: 6 },
-  leech:  { name: 'Blood Leech',       short: 'LEECH',  desc: '14 damage to your target, and you heal as much.', dmg: 14, leech: true, noise: 6 },
-  dread:  { name: 'Veil of Dread',     short: 'DREAD',  desc: 'Every enemy you can see loses its next 2 turns, and whatever it was readying.', stun: 2, all: true, noise: 6 },
+  banish: { name: 'Sign of Banishing', short: 'BANISH', tag: '25 DAMAGE', desc: '25 damage to your target.', dmg: 25, noise: 6 },
+  flame:  { name: 'Black Flame',       short: 'FLAME',  tag: '9 TO ALL', desc: '9 damage to every enemy you can see.', dmg: 9, all: true, noise: 6 },
+  leech:  { name: 'Blood Leech',       short: 'LEECH',  tag: '14, HEALS', desc: '14 damage to your target, and you heal as much.', dmg: 14, leech: true, noise: 6 },
+  dread:  { name: 'Veil of Dread',     short: 'DREAD',  tag: 'STUNS ALL', desc: 'Every enemy you can see loses its next 2 turns, and whatever it was readying.', stun: 2, all: true, noise: 6 },
 };
 export const SPELL_ORDER = ['banish', 'flame', 'leech', 'dread'];
 
@@ -121,7 +121,7 @@ export const ENEMIES = {
   stag:     { name: 'The Antlered Shepherd',  hp: 70,  atk: 8,  range: 1, speed: 1, sight: 7, look: 'stag', boss: true, role: 'summon', pattern: 'melee', summon: 'hound', every: 4, charge: 12, unmoved: true, weak: ['blade'], resist: ['magic'],
               tell: 'Wounded, it charges: sidestep.' },
   widow:    { name: 'The Widow in the Paper', hp: 95,  atk: 8,  range: 4, speed: 1, sight: 7, look: 'widow', boss: true, role: 'summon', pattern: 'ranged', summon: 'shade', every: 4, shroud: true, weak: ['scatter', 'blade'], resist: ['shot'],
-              tell: 'In paper, only blade and shot.' },
+              tell: 'Folded: use blade or scatter.' },
   waiter:   { name: 'That Which Waits Below', hp: 110, atk: 9,  range: 2, speed: 0, sight: 7, look: 'waiter', boss: true, role: 'summon', pattern: 'sweep', summon: 'drowned', every: 3, grasp: true, unmoved: true, weak: ['heavy'], resist: ['blade'],
               tell: 'Wounded, it grabs. Break sight.' },
 };

@@ -412,6 +412,7 @@ export function startApp() {
         await wait(280); break;
       }
       case 'enemyAtk': {
+        bigMap = magicOpen = false;                       // nobody reads a map while being clawed
         const a = A(e.enemy), D = ENEMIES[e.enemy.type]; a.atk = 1;
         voice(e.enemy, 'attack');
         if (e.ranged && e.enemy.type !== 'cultist') sfx('revolver', { rate: 0.8, vol: 0.6 });
@@ -879,6 +880,7 @@ export function startApp() {
       text(ctx, 'ROOM CLEAR', VW / 2 + x, VH / 2 + 18, TEXT, { align: 'center', style: 'display', scale: 2, preset: 'gold' });
     }
     if (SW) drawWindowView(L);
+    drawBossBar(L);
     if (PERF) text(ctx, view.ms.toFixed(1) + 'ms ' + PFX.count() + 'p', 2, VH - 20, '#9cff5a');   // [gfx] ?perf
     if (magicOpen) drawMagic();
     if (bigMap) drawBigMap(L);
@@ -1131,6 +1133,16 @@ export function startApp() {
     text(ctx, line, VW / 2, y, col, { align: 'center', style: sc === 2 && col !== DIM ? 'display' : 'outline', scale: sc, preset: p.killsTarget ? 'bone' : 'gold' });
   }
 
+  /** The guardian's health across the foot of the view, with a notch where its second phase begins. */
+  function drawBossBar(L) {
+    const b = L.enemies.find(e => !e.dead && e.awake && ENEMIES[e.type].boss); if (!b || SW) return;
+    const x = 6, w = VW - 12, y = VH - 9, k = b.hp / b.maxHp;
+    ctx.fillStyle = INK; ctx.fillRect(x - 2, y - 2, w + 4, 9); ctx.fillStyle = BRASS[2]; ctx.fillRect(x - 1, y - 1, w + 2, 7);
+    ctx.fillStyle = '#2a0610'; ctx.fillRect(x, y, w, 5);
+    ctx.fillStyle = b.phase2 ? '#ff3aff' : BLOOD; ctx.fillRect(x, y, Math.round(w * k), 5); ctx.fillStyle = b.phase2 ? '#ffb0ff' : '#ff9a8a'; ctx.fillRect(x, y, Math.round(w * k), 1);
+    ctx.fillStyle = BRASS[4]; ctx.fillRect(x + (w >> 1), y - 1, 1, 7);
+  }
+
   function drawMagic() {
     const bw = 64, bh = 34, g = 4, x0 = (VW - (bw * 2 + g)) / 2, y0 = VH - 2 * (bh + g) - 14;
     ctx.fillStyle = 'rgba(16,6,26,0.92)'; ctx.fillRect(x0 - 8, y0 - 18, bw * 2 + g + 16, 2 * (bh + g) + 22);
@@ -1138,7 +1150,7 @@ export function startApp() {
     text(ctx, 'BLACK MAGIC • NO SPIN', VW / 2, y0 - 13, '#e0c0ff', { align: 'center', style: 'outline' });
     SPELL_ORDER.forEach((k, i) => {
       const Sp = SPELLS[k], x = x0 + (i % 2) * (bw + g), y = y0 + ((i / 2) | 0) * (bh + g), have = run.spells[k];
-      button(x, y, bw, bh, Sp.short, () => act('spell:' + k), { enabled: have > 0 && !busy, tone: 'arcane', badge: have, sub: `${i + 1}` });
+      button(x, y, bw, bh, Sp.short, () => act('spell:' + k), { enabled: have > 0 && !busy, tone: 'arcane', badge: have, sub: Sp.tag });
     });
   }
 
@@ -1166,8 +1178,13 @@ export function startApp() {
     ctx.fillStyle = 'rgba(7,4,11,0.94)'; ctx.fillRect(0, 0, VW, VH);
     plotMap(L, x0, y0, s);
     text(ctx, L.realm.name, 4, 4, GOLD, { style: 'outline' });
-    const keys = Object.keys(L.keys).map(k => KEY_NAMES[k]).join(', ');
-    text(ctx, keys ? 'KEYS: ' + keys : 'NO KEYS YET', 4, VH - 11, DIM, { style: 'outline' });
+    const keys = Object.keys(L.keys).filter(k => L.keys[k]);
+    text(ctx, keys.length ? keys.map(k => KEY_NAMES[k]).join(' + ') : 'NO KEYS YET', VW - 4, 4, keys.length ? TEXT : DIM, { style: 'outline', align: 'right' });
+    let lx = 6;
+    for (const [col, name] of [['#ffc23a', 'CHEST'], [ACID, 'ITEM'], ['#ff3030', 'FOE'], ['#f0c040', 'BRASS'], ['#f0e8d8', 'BONE'], ['#ff3a30', 'EXIT']]) {
+      if (name === 'BRASS' || name === 'BONE') { ctx.fillStyle = col; ctx.fillRect(lx, VH - 10, 2, 7); ctx.fillRect(lx + 3, VH - 10, 2, 7); } else { ctx.fillStyle = col; ctx.fillRect(lx, VH - 9, 5, 5); }
+      lx += 8 + text(ctx, name, lx + 8, VH - 10, DIM, { style: 'outline' }) + 6;
+    }
     btns.push({ x: 0, y: 0, w: VW, h: VH, fn: () => { bigMap = false; sfx('click'); }, on: true });
   }
   function plotMap(L, x0, y0, s) {

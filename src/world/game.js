@@ -230,9 +230,9 @@ export function step(run, rel) {
 
 const PICKUP = {
   medkit: run => { run.medkits++; return ['A medkit.', 'heal']; },
-  bullets: (run, n = 6) => { run.bullets += n; return [`${n} revolver rounds.`, 'coin']; },
-  shells: (run, n = 4) => { run.shells += n; return [`${n} shotgun shells.`, 'coin']; },
-  cartridges: (run, n = 2) => { run.cartridges += n; return [`${n} rifle cartridges.`, 'coin']; },
+  bullets: (run, n = 6) => { run.bullets += n; return [`${n} revolver round${n === 1 ? '' : 's'}.`, 'coin']; },
+  shells: (run, n = 4) => { run.shells += n; return [`${n} shotgun shell${n === 1 ? '' : 's'}.`, 'coin']; },
+  cartridges: (run, n = 2) => { run.cartridges += n; return [`${n} rifle cartridge${n === 1 ? '' : 's'}.`, 'coin']; },
   shotgun: run => { const had = run.weapons.shotgun; run.weapons.shotgun = true; run.shells += 6; if (!had) run.weapon = 'shotgun'; return [had ? '6 shotgun shells.' : 'A coach gun! Two barrels, wide spread.', had ? 'coin' : 'winBig', !had]; },
   rifle: run => { const had = run.weapons.rifle; run.weapons.rifle = true; run.cartridges += 4; return [had ? '4 rifle cartridges.' : 'An elephant rifle! It reaches across any room.', had ? 'coin' : 'winBig', !had]; },
 };
@@ -542,7 +542,7 @@ export function lootOf(res, run, lineMult = 1) {
   return L;
 }
 
-const LOOT_TEXT = { bullets: n => `${n} rounds`, shells: n => `${n} shells`, cartridges: n => `${n} cartridges`, medkits: n => `${n} medkit${n > 1 ? 's' : ''}`,
+const LOOT_TEXT = { bullets: n => `${n} round${n === 1 ? '' : 's'}`, shells: n => `${n} shell${n === 1 ? '' : 's'}`, cartridges: n => `${n} cartridge${n === 1 ? '' : 's'}`, medkits: n => `${n} medkit${n > 1 ? 's' : ''}`,
   ward: n => `ward +${n}`, maxHp: n => `max health +${n}`, banish: n => `${n} sign${n > 1 ? 's' : ''} of banishing`, flame: n => `${n} black flame${n > 1 ? 's' : ''}`, hone: n => `sabre +${n}` };
 
 /** Apply a chest spin. first: the spin that opened the chest (it also gives what the chest holds). */
