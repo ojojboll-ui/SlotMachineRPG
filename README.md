@@ -25,6 +25,11 @@ Demo play only. There is no real money in this build.
   target), lanterns block, tomes whisper. Every winning line fires its symbol's power:
   hits, wards, healing, stuns and the Elder Sign's critical. Silver bullets in Hold & Spin each hit; during Blood Moon
   free spins the dark holds still.
+- **The strike window.** After a paid spin the hit is shown before it lands. Take it, respin one reel at its price, or
+  gamble the line effects double or nothing. Enemies wait. Both are the slot's own features; the dungeon only reads
+  the result.
+- **Fixed, visible intents.** Every awake enemy shows what it does next: break a gunman's line of sight, step off a
+  brute's marked tiles, kill the priest before it mends.
 - **Pickups and black magic.** Ammunition, medkits, the coach gun, the rifle and pages of black magic lie about:
   Sign of Banishing, Black Flame (every enemy in sight), Blood Leech and Veil of Dread. Casting needs no spin.
 - **Chests** hold the brass and bone keys that open each realm's two locked doors, and what the reels show decides
