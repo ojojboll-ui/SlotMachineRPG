@@ -44,6 +44,7 @@
 //   teleport {enemy, from:[x,y], to:[x,y]}  the shrouded Widow moved
 //   burst {enemy, dmg}                      a vengeful elite burst on death; dmg is what the hunter took (0 if clear)
 //   steady {n}                              a whiff: the next strike that lands gets +n
+//   door may carry {enemy}: an enemy opened it
 //   ward {enemy}                            a warded elite's sigil halved a hit (also hurt.warded)
 
 import { HERO, STEADY, WEAPONS, WEAPON_ORDER, ENEMIES, ELITE, ELITES, ELITE_ORDER, REALMS, KEY_NAMES, LINE_HIT, LINE_WARD,
@@ -376,7 +377,9 @@ function takeDamage(run, n) {
 /** Noise: every sleeping enemy within n steps wakes, with its pack. */
 export function noise(run, n) {
   if (!n) return [];
-  const L = run.level, p = L.player, { dist } = bfs(L, p.x, p.y), ev = [];
+  const L = run.level, p = L.player, ev = [];
+  // a locked door keeps the sound in: what sleeps behind it could not come anyway
+  const { dist } = bfs(L, p.x, p.y, (x, y, t) => (t === T.LOCK_BRASS || t === T.LOCK_BONE) && !doorOpen(L, x, y));
   let woke = 0;
   for (const e of L.enemies) {
     if (e.dead || e.awake) continue;
@@ -757,7 +760,7 @@ function sweepTiles(L, e) {
 function pathTo(L, e, n) {
   const save = [e.x, e.y], out = [];
   for (let s = 0; s < n && !adjacent(L, e); s++) {
-    const nxt = pathStep(L, e); if (!nxt) break;
+    const nxt = pathStep(L, e); if (!nxt || nxt.door) break;
     e.x = nxt.x; e.y = nxt.y; out.push([nxt.x, nxt.y]);
   }
   const ok = adjacent(L, e);
@@ -770,12 +773,12 @@ function executeIntent(run, e, ev) {
   switch (it.kind) {
     case 'strike': {
       if (adjacent(L, e)) { ev.push(...enemyAttack(run, e, D.atk, { intent: 'strike' })); break; }
-      walk(L, e, 1);            // pursuit
+      walk(L, e, 1, false, ev); // pursuit
       if (adjacent(L, e)) ev.push(...enemyAttack(run, e, D.relentless ? D.atk : Math.ceil(D.atk / 2), { intent: 'strike', pursuit: true }));
       break;
     }
     case 'lunge': {
-      walk(L, e, 2);
+      walk(L, e, 2, false, ev);
       if (adjacent(L, e)) ev.push(...enemyAttack(run, e, D.atk, { intent: 'lunge', lunge: true }));
       break;
     }
@@ -829,7 +832,8 @@ function executeIntent(run, e, ev) {
       if (it.retreat && it.tiles) { const [x, y] = it.tiles[0]; if (free(L, x, y)) { e.x = x; e.y = y; } break; }
       if (e.shroud > 0) { teleport(L, e, ev); break; }
       if (guardMove(L, e)) break;
-      walk(L, e, speedOf(e), true);
+      if (musters(L, e)) break;
+      walk(L, e, speedOf(e) + (D.range <= 1 && !D.slow && !D.boss && reach(e, p) > 3 ? 1 : 0), true, ev);   // melee rushes while far off, so a pack arrives together
       break;
     }
     default: break;
@@ -840,14 +844,27 @@ function executeIntent(run, e, ev) {
 }
 
 /** Up to n steps toward the hunter; stops when next to the hunter (ranged: when it has a shot). */
-function walk(L, e, n, careful) {
+function walk(L, e, n, careful, ev) {
   const D = ENEMIES[e.type];
   for (let s = 0; s < n; s++) {
     if (adjacent(L, e)) break;
     if (careful && D.range > 1 && reach(e, L.player) <= D.range && clearShot(L, e)) break;
     const nxt = pathStep(L, e); if (!nxt) break;
+    if (nxt.door) { L.doors[nxt.y * L.w + nxt.x] = 1; if (ev) ev.push({ type: 'door', x: nxt.x, y: nxt.y, enemy: e }); break; }   // opening takes the turn
     e.x = nxt.x; e.y = nxt.y;
   }
+}
+
+/** Out of the hunter's sight a pack waits (3 turns at most) for its stragglers, then rounds the corner together. */
+function musters(L, e) {
+  const p = L.player;
+  if (e.minion || ENEMIES[e.type].boss || (e.held || 0) >= 3 || lineOfSight(L, e.x, e.y, p.x, p.y)) return false;
+  const { dist } = bfs(L, p.x, p.y, (x, y, t) => (t === T.LOCK_BRASS || t === T.LOCK_BONE) && !doorOpen(L, x, y));
+  const own = dist[e.y * L.w + e.x];
+  if (own < 0 || own > 6) return false;
+  const behind = L.enemies.some(o => !o.dead && o.awake && o !== e && !o.stun && sameGroup(L, o, e) && dist[o.y * L.w + o.x] > own + 2 && dist[o.y * L.w + o.x] < own + 9);
+  if (behind) e.held = (e.held || 0) + 1;
+  return behind;
 }
 
 /** A servant steps into the line between the hunter and a ranged pack-mate, if it can do so in one step. */
@@ -907,19 +924,29 @@ function enemyAttack(run, e, n, opts = {}) {
   return [out];
 }
 
-/** One step toward the hunter along the shortest free path. */
+/**
+ * One step toward the hunter. The free path comes first. When pack-mates fill it (a queue in a doorway), the pack
+ * closes up behind them, and an enemy that cannot see the hunter sidesteps to a tile that can: packs fan out instead
+ * of waiting out of sight. Plain doors are no obstacle; `door: true` marks a step onto a closed one, which opens it.
+ */
 function pathStep(L, e) {
-  const p = L.player, D = ENEMIES[e.type];
-  const r = bfs(L, p.x, p.y, (x, y, t) => {
-    if (x === e.x && y === e.y) return false;
-    if (isDoorTile(t) && !doorOpen(L, x, y)) return !(D.role === 'phase' && t === T.DOOR);
-    return propAt(L, x, y) || !!enemyAt(L, x, y) || !!chestAt(L, x, y);
-  });
-  const here = r.dist[e.y * L.w + e.x];
-  if (here < 0 || here > 20) return null;
+  const p = L.player, D = ENEMIES[e.type], idx = (x, y) => y * L.w + x;
+  const solid = (x, y, t) => ((t === T.LOCK_BRASS || t === T.LOCK_BONE) && !doorOpen(L, x, y)) || propAt(L, x, y) || !!chestAt(L, x, y);
+  const route = through => bfs(L, p.x, p.y, (x, y, t) => !(x === e.x && y === e.y) && (solid(x, y, t) || (!through && !!enemyAt(L, x, y)))).dist;
+  const steps = [];
   for (const [dx, dy] of DIRS) {
-    const x = e.x + dx, y = e.y + dy, j = y * L.w + x;
-    if (r.dist[j] >= 0 && r.dist[j] < here && !(x === p.x && y === p.y)) return { x, y };
+    const x = e.x + dx, y = e.y + dy, t = tileAt(L, x, y);
+    if (t === T.WALL || t === T.EXIT || solid(x, y, t) || enemyAt(L, x, y) || (x === p.x && y === p.y)) continue;
+    steps.push({ x, y, door: t === T.DOOR && !doorOpen(L, x, y) && D.role !== 'phase' });
+  }
+  if (!steps.length) return null;
+  const sees = q => lineOfSight(L, q.x, q.y, p.x, p.y);
+  for (const through of [false, true]) {
+    const dist = route(through), here = dist[idx(e.x, e.y)];
+    if (here < 0 || here > (through ? 14 : 20)) continue;
+    const closer = steps.filter(q => dist[idx(q.x, q.y)] >= 0 && dist[idx(q.x, q.y)] < here);
+    if (closer.length) return closer.find(sees) || closer[0];
+    if (through && !sees(e)) return steps.find(q => dist[idx(q.x, q.y)] === here + 1 && sees(q)) || null;
   }
   return null;
 }

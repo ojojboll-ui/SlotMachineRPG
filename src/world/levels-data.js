@@ -35,17 +35,17 @@ export const THREAT = { ghoul: 2, hound: 2, cultist: 2, servant: 3, shade: 3, pr
 //  choke     small connecting room
 export const ARCHETYPES = {
   start:    { budget: 0,  maxN: 0, minN: 0 },
-  boss:     { budget: 0,  maxN: 2, minN: 2 },
+  boss:     { budget: 0,  maxN: 3, minN: 3 },
   ante:     { budget: 0,  maxN: 0, minN: 0 },
-  arena:    { budget: 10, maxN: 6, minN: 4, lights: 2 },
-  gallery:  { budget: 8,  maxN: 4, minN: 3 },
-  vault:    { budget: 6,  maxN: 3, minN: 2 },
-  ambush:   { budget: 7,  maxN: 4, minN: 3 },
-  skirmish: { budget: 5,  maxN: 3, minN: 2 },
+  arena:    { budget: 16, maxN: 8, minN: 6, lights: 2 },
+  gallery:  { budget: 13,  maxN: 6, minN: 5 },
+  vault:    { budget: 10,  maxN: 5, minN: 4 },
+  ambush:   { budget: 10, maxN: 5, minN: 4 },
+  skirmish: { budget: 10,  maxN: 5, minN: 4 },
   rest:     { budget: 2,  maxN: 1, minN: 0 },
   choke:    { budget: 2,  maxN: 1, minN: 0 },
 };
-export const ZONE_MULT = [0.85, 1.3, 1.9];
+export const ZONE_MULT = [0.7, 1.3, 2.1];
 export const KEY_VAULT_MULT = 1.3;
 export const FIRST_SKIRMISH_BUDGET = 4;
 
@@ -102,8 +102,8 @@ export const ANTE_SUPPLY = { blade: 'medkit', shot: 'bullets', scatter: 'shells'
 export const LEVELS = {
   forest: {
     size: 21, roomMax: 9, maxRooms: 10, varietyTries: 8, merge: 35, mergePattern: 'trees', maxMerges: 2, mergeMaxArea: 72, loop: 45, widen: 60,
-    doors: { entry: 0, other: 0 }, doorKinds: [], bossMin: 36, chests: 5, enemies: [19, 24], pickups: [22, 26],
-    maxGroup: 5, budgetScale: 1.0, trees: true, graveyard: true,
+    doors: { entry: 0, other: 0 }, doorKinds: [], bossMin: 36, chests: 5, enemies: [36, 42], pickups: [22, 26],
+    maxGroup: 7, budgetScale: 1.3, trees: true, graveyard: true,
     roster: ['ghoul', 'hound', 'cultist', 'priest', 'servant'],
     props: ['log', 'headstone'], landmarks: ['standing_stone', 'hanging_tree'],
     labels: { start: ['Edge of the Wood'], boss: ['The Shepherd\'s Fold'], ante: ['Quiet Hollow'], arena: ['Clearing', 'Old Graveyard', 'Burnt Glade'],
@@ -112,8 +112,8 @@ export const LEVELS = {
   },
   mansion: {
     size: 23, roomMax: 9, maxRooms: 12, merge: 10, mergePattern: 'arch', maxMerges: 2, mergeMaxArea: 72, loop: 45, widen: 0,
-    doors: { entry: 100, other: 60 }, doorKinds: ['arena', 'gallery', 'vault'], bossMin: 42, chests: 6, enemies: [24, 28], pickups: [24, 28],
-    maxGroup: 6, budgetScale: 1.0,
+    doors: { entry: 100, other: 60 }, doorKinds: ['arena', 'gallery', 'vault'], bossMin: 42, chests: 6, enemies: [40, 46], pickups: [24, 28],
+    maxGroup: 8, budgetScale: 1.3,
     roster: ['shade', 'servant', 'cultist', 'priest', 'ghoul'],
     props: ['table', 'piano', 'sofa'], landmarks: ['grand_clock', 'organ'],
     labels: { start: ['Vestibule'], boss: ['The Widow\'s Parlour'], ante: ['Dressing Room'], arena: ['Ballroom', 'Great Hall', 'Dining Hall'],
@@ -121,9 +121,9 @@ export const LEVELS = {
       skirmish: ['Library', 'Drawing Room', 'Kitchen'], rest: ['Linen Room'], choke: ['Pantry'] },
   },
   crypt: {
-    size: 23, roomMax: 10, maxRooms: 11, merge: 30, mergePattern: 'colonnade', maxMerges: 2, mergeMaxArea: 72, loop: 45, widen: 50,
-    doors: { entry: 100, other: 25 }, doorKinds: ['arena', 'vault'], bossMin: 42, chests: 6, enemies: [26, 30], pickups: [26, 30],
-    maxGroup: 6, budgetScale: 1.0,
+    size: 23, roomMax: 10, maxRooms: 11, varietyTries: 8, merge: 30, mergePattern: 'colonnade', maxMerges: 2, mergeMaxArea: 72, loop: 45, widen: 50,
+    doors: { entry: 100, other: 25 }, doorKinds: ['arena', 'vault'], bossMin: 42, chests: 6, enemies: [42, 48], pickups: [26, 30],
+    maxGroup: 8, budgetScale: 1.3,
     roster: ['drowned', 'mass', 'priest', 'cultist', 'ghoul'],
     props: ['sarcophagus', 'altar'], landmarks: ['idol', 'bone_throne'],
     labels: { start: ['Stair Foot'], boss: ['The Drowned Seal'], ante: ['Antechamber'], arena: ['Undercroft', 'Pillared Hall', 'Cistern'],

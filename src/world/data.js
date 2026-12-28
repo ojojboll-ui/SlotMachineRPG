@@ -33,9 +33,9 @@ export const THEME = {
 //  riposte (sabre): lanterns on the middle row block wardRow each, and any lantern returns the first melee blow for this
 export const WEAPONS = {
   sabre:    { name: 'Cavalry Sabre',    short: 'SABRE',   key: 'sword', row: 3, range: 1, ammo: null, kind: 'blade', noise: 0, riposte: 3, wardRow: 3 },
-  revolver: { name: 'Service Revolver', short: 'REVOLV',  key: 'fire',  row: 5, range: 5, ammo: 'bullets', kind: 'shot', noise: 6 },
-  shotgun:  { name: 'Coach Gun',        short: 'SHOTGN',  key: 'fire',  row: 5, range: 3, ammo: 'shells', spread: 0.6, kind: 'scatter', noise: 8, knockback: 8, slam: 3 },
-  rifle:    { name: 'Elephant Rifle',   short: 'RIFLE',   key: 'fire',  row: 8, range: 10, ammo: 'cartridges', kind: 'heavy', noise: 10, pierce: true },
+  revolver: { name: 'Service Revolver', short: 'REVOLV',  key: 'fire',  row: 5, range: 5, ammo: 'bullets', kind: 'shot', noise: 9 },
+  shotgun:  { name: 'Coach Gun',        short: 'SHOTGN',  key: 'fire',  row: 5, range: 3, ammo: 'shells', spread: 0.6, kind: 'scatter', noise: 12, knockback: 8, slam: 3 },
+  rifle:    { name: 'Elephant Rifle',   short: 'RIFLE',   key: 'fire',  row: 8, range: 10, ammo: 'cartridges', kind: 'heavy', noise: 14, pierce: true },
 };
 // Attack kinds. Every enemy is weak to some (double damage) and resists others (half damage).
 export const KINDS = { blade: 'Blade', shot: 'Pistol', scatter: 'Scatter', heavy: 'Heavy', magic: 'Magic' };
@@ -52,10 +52,10 @@ export const AMMO_NAMES = { bullets: 'rounds', shells: 'shells', cartridges: 'ca
 
 // Black magic. Found as pages of forbidden books; casting needs no spin but takes a turn.
 export const SPELLS = {
-  banish: { name: 'Sign of Banishing', short: 'BANISH', desc: '25 damage to your target.', dmg: 25, noise: 4 },
-  flame:  { name: 'Black Flame',       short: 'FLAME',  desc: '9 damage to every enemy you can see.', dmg: 9, all: true, noise: 4 },
-  leech:  { name: 'Blood Leech',       short: 'LEECH',  desc: '14 damage to your target, and you heal as much.', dmg: 14, leech: true, noise: 4 },
-  dread:  { name: 'Veil of Dread',     short: 'DREAD',  desc: 'Every enemy you can see loses its next 2 turns, and whatever it was readying.', stun: 2, all: true, noise: 4 },
+  banish: { name: 'Sign of Banishing', short: 'BANISH', desc: '25 damage to your target.', dmg: 25, noise: 6 },
+  flame:  { name: 'Black Flame',       short: 'FLAME',  desc: '9 damage to every enemy you can see.', dmg: 9, all: true, noise: 6 },
+  leech:  { name: 'Blood Leech',       short: 'LEECH',  desc: '14 damage to your target, and you heal as much.', dmg: 14, leech: true, noise: 6 },
+  dread:  { name: 'Veil of Dread',     short: 'DREAD',  desc: 'Every enemy you can see loses its next 2 turns, and whatever it was readying.', stun: 2, all: true, noise: 6 },
 };
 export const SPELL_ORDER = ['banish', 'flame', 'leech', 'dread'];
 
@@ -101,28 +101,28 @@ export const CHEST = {
 //   tank    slow, hits very hard  phase  walks through doors   summon calls a minion every few turns
 // unmoved: knockback cannot push it (slams it for the extra damage instead). tell: one line for the target card.
 export const ENEMIES = {
-  ghoul:    { name: 'Ghoul',           hp: 12, atk: 5,  range: 1, speed: 1, sight: 7, look: 'ghoul', pattern: 'melee', weak: ['blade'], resist: [],
+  ghoul:    { name: 'Ghoul',           hp: 11, atk: 3,  range: 1, speed: 1, sight: 7, look: 'ghoul', pattern: 'melee', weak: ['blade'], resist: [],
               tell: 'Closes in and claws.' },
-  hound:    { name: 'Fen Hound',       hp: 8,  atk: 4,  range: 1, speed: 2, sight: 9, look: 'hound', role: 'fast', pattern: 'lunge', weak: ['scatter', 'blade'], resist: ['heavy'],
+  hound:    { name: 'Fen Hound',       hp: 8,  atk: 3,  range: 1, speed: 2, sight: 9, look: 'hound', role: 'fast', pattern: 'lunge', weak: ['scatter', 'blade'], resist: ['heavy'],
               tell: 'Lunges from three tiles away.' },
-  cultist:  { name: 'Hooded Cultist',  hp: 10, atk: 7,  range: 5, speed: 1, sight: 8, look: 'cultist', role: 'ranged', pattern: 'ranged', keep: 3, drops: 'bullets', weak: ['blade', 'scatter'], resist: ['shot'],
+  cultist:  { name: 'Hooded Cultist',  hp: 10, atk: 4,  range: 5, speed: 1, sight: 8, look: 'cultist', role: 'ranged', pattern: 'ranged', keep: 3, drops: 'bullets', weak: ['blade', 'scatter'], resist: ['shot'],
               tell: 'Aims, then fires. Break its line of sight.' },
-  shade:    { name: 'Shade',           hp: 14, atk: 6,  range: 1, speed: 1, sight: 8, look: 'shade', role: 'phase', pattern: 'melee', unmoved: true, weak: ['magic'], resist: ['shot', 'heavy'],
+  shade:    { name: 'Shade',           hp: 13, atk: 4,  range: 1, speed: 1, sight: 8, look: 'shade', role: 'phase', pattern: 'melee', unmoved: true, weak: ['magic'], resist: ['shot', 'heavy'],
               tell: 'Drifts through doors. Shrugs off being pushed.' },
-  servant:  { name: 'Hollow Servant',  hp: 18, atk: 7,  range: 1, speed: 1, sight: 6, look: 'servant', pattern: 'melee', guard: true, weak: ['shot'], resist: ['blade'],
+  servant:  { name: 'Hollow Servant',  hp: 16, atk: 4,  range: 1, speed: 1, sight: 6, look: 'servant', pattern: 'melee', guard: true, weak: ['shot'], resist: ['blade'],
               tell: 'Shields the cultists behind it.' },
-  drowned:  { name: 'Drowned One',     hp: 22, atk: 8,  range: 1, speed: 1, sight: 7, look: 'drowned', pattern: 'melee', relentless: true, weak: ['heavy', 'magic'], resist: ['shot'],
+  drowned:  { name: 'Drowned One',     hp: 18, atk: 4,  range: 1, speed: 1, sight: 7, look: 'drowned', pattern: 'melee', relentless: true, weak: ['heavy', 'magic'], resist: ['shot'],
               tell: 'Relentless: follows and strikes at full force.' },
-  mass:     { name: 'Crawling Mass',   hp: 32, atk: 16, range: 1, speed: 1, sight: 6, look: 'mass', role: 'tank', pattern: 'brute', slow: true, unmoved: true, weak: ['heavy'], resist: ['blade', 'scatter'],
+  mass:     { name: 'Crawling Mass',   hp: 28, atk: 11, range: 1, speed: 1, sight: 6, look: 'mass', role: 'tank', pattern: 'brute', slow: true, unmoved: true, weak: ['heavy'], resist: ['blade', 'scatter'],
               tell: 'Winds up a crushing smash. Step back.' },
-  priest:   { name: 'Cult Priest',     hp: 14, atk: 5,  range: 5, speed: 1, sight: 8, look: 'priest', role: 'heal', pattern: 'ranged', keep: 3, heal: 8, drops: 'cartridges', weak: ['blade', 'scatter'], resist: ['magic'],
+  priest:   { name: 'Cult Priest',     hp: 13, atk: 3,  range: 5, speed: 1, sight: 8, look: 'priest', role: 'heal', pattern: 'ranged', keep: 3, heal: 8, drops: 'cartridges', weak: ['blade', 'scatter'], resist: ['magic'],
               tell: 'Mends the most hurt ally, else shoots.' },
   // bosses guard the way out of each realm and call for help; phase 2 at half health
   stag:     { name: 'The Antlered Shepherd',  hp: 70,  atk: 8,  range: 1, speed: 1, sight: 7, look: 'stag', boss: true, role: 'summon', pattern: 'melee', summon: 'hound', every: 4, charge: 12, unmoved: true, weak: ['blade'], resist: ['magic'],
               tell: 'Calls hounds. Wounded, it charges in a line: sidestep.' },
   widow:    { name: 'The Widow in the Paper', hp: 95,  atk: 8,  range: 4, speed: 1, sight: 7, look: 'widow', boss: true, role: 'summon', pattern: 'ranged', summon: 'shade', every: 4, shroud: true, weak: ['scatter', 'blade'], resist: ['shot'],
               tell: 'Calls shades. Wounded, she hides in paper: only blade and scatter bite.' },
-  waiter:   { name: 'That Which Waits Below', hp: 140, atk: 12,  range: 2, speed: 0, sight: 7, look: 'waiter', boss: true, role: 'summon', pattern: 'sweep', summon: 'drowned', every: 3, grasp: true, unmoved: true, weak: ['heavy'], resist: ['blade'],
+  waiter:   { name: 'That Which Waits Below', hp: 130, atk: 10,  range: 2, speed: 0, sight: 7, look: 'waiter', boss: true, role: 'summon', pattern: 'sweep', summon: 'drowned', every: 3, grasp: true, unmoved: true, weak: ['heavy'], resist: ['blade'],
               tell: 'Sweeps all within two tiles. Wounded, it drags you in: break its sight.' },
 };
 // Older screens read dmg as [min, max]; the blow is fixed now.

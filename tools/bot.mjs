@@ -64,7 +64,7 @@ export function playRun(seed, opts = {}) {
   G.enterRealm(run);
   const log = {
     mode, realm: 0, spins: 0, chestSpins: 0, attackSpins: 0, baseAttackSpins: 0, turns: 0, medkits: 0, spells: 0, stuck: false, perRealm: [],
-    inView: 0, liveIntents: 0, attackTurns: 0, hpFrac: 0, notNearest: 0, dmgWeak: 0, dmgAll: 0, dodges: 0, dodgesPerRealm: [],
+    inView: 0, around: 0, crowd: 0, packTurns: 0, liveIntents: 0, attackTurns: 0, hpFrac: 0, notNearest: 0, dmgWeak: 0, dmgAll: 0, dodges: 0, dodgesPerRealm: [],
     respins: 0, respinKills: 0, gambleOffered: 0, gambles: 0, gambleWins: 0, sabreSpins: 0, bossSpins: [0, 0, 0], diedToBoss: false,
     bulletsAtExit: [], noAmmo: false, medkitsAtFinalBoss: null, elites: 0, eliteKills: 0, kills: 0,
   };
@@ -214,8 +214,12 @@ export function playRun(seed, opts = {}) {
         if (smart && run.spells.banish && (ENEMIES[best.t.type].role === 'heal' || best.t.elite || (ENEMIES[best.t.type].boss && best.t.hp <= 25)) && cast('banish')) continue;
       }
       // metrics at the attack turn
-      log.attackTurns++;
+      log.attackTurns++; if (opts.onAttack) opts.onAttack(run, best);
       log.inView += L.enemies.filter(e => !e.dead && G.inView(L, e, 10)).length;
+      if (!bossAwake()) {      // density: awake enemies in sight in any direction, boss fights left out
+        const near = L.enemies.filter(e => !e.dead && e.awake && G.reach(p, e) <= 10 && G.lineOfSight(L, p.x, p.y, e.x, e.y)).length;
+        log.packTurns++; log.around += near; if (near >= 3) log.crowd++;
+      }
       log.liveIntents += L.enemies.filter(e => !e.dead && e.awake && e.intent && e.intent.threat).length;
       log.hpFrac += run.hp / run.maxHp;
       if (!best.near) log.notNearest++;
@@ -290,7 +294,7 @@ export function summarize(res) {
   return {
     N, win: res.filter(r => r.won).length / N, stuck: res.filter(r => r.stuck).length,
     diedIn: REALMS.map((R, i) => res.filter(r => r.dead && r.realm === i).length),
-    inView: sum(r => r.inView) / at, liveIntents: sum(r => r.liveIntents) / at, notNearest: sum(r => r.notNearest) / at,
+    inView: sum(r => r.inView) / at, around: sum(r => r.around) / Math.max(1, sum(r => r.packTurns)), crowd: sum(r => r.crowd) / Math.max(1, sum(r => r.packTurns)), liveIntents: sum(r => r.liveIntents) / at, notNearest: sum(r => r.notNearest) / at,
     weakShare: sum(r => r.dmgWeak) / Math.max(1, sum(r => r.dmgAll)), hpFrac: sum(r => r.hpFrac) / at,
     dodgesPerRealm: sum(r => r.dodgesPerRealm.reduce((a, b) => a + b, 0) + (r.won ? 0 : 0)) / Math.max(1, sum(r => r.dodgesPerRealm.length)),
     respinRate: sum(r => r.respins) / Math.max(1, aspins), respinKill: sum(r => r.respinKills) / Math.max(1, sum(r => r.respins)),
@@ -309,6 +313,7 @@ const pct = x => (x * 100).toFixed(0) + '%', f1 = x => (+x).toFixed(1), f2 = x =
 export function report(mode, s) {
   return [
     `[${mode}] runs ${s.N}: won ${pct(s.win)}, stuck ${s.stuck}, died in ${REALMS.map((R, i) => R.id + ' ' + s.diedIn[i]).join(', ')}`,
+    `  density: ${f2(s.around)} awake enemies in sight outside boss fights, 3 or more in ${pct(s.crowd)} of turns`,
     `  M2 in view per attack turn ${f2(s.liveIntents >= 0 ? s.inView : 0)}, live intents on you ${f2(s.liveIntents)}   M3 not nearest ${pct(s.notNearest)}   M4 damage at x2 ${pct(s.weakShare)}`,
     `  M5 dodges per realm ${f1(s.dodgesPerRealm)}   M6 respins ${pct(s.respinRate)} of attack spins, turned into kills ${pct(s.respinKill)}   M7 gamble offered ${pct(s.gambleOffered)}, taken ${pct(s.gambleTaken)}`,
     `  M8 hp at attack turns ${f2(s.hpFrac)}   M9 spins per realm ${s.realmSpins.map(f1).join(' / ')}, run ${f1(s.runSpins)}, boss spins ${s.bossSpins.map(f1).join(' / ')}, sabre ${pct(s.sabreShare)}`,

@@ -229,6 +229,9 @@ test('bot metrics (smart, blind, random)', () => {
     console.log(report(mode, out[mode]));
     assert.equal(out[mode].stuck, 0, `${mode} bot never gets stuck`);
   }
+  // density: outside boss fights the hunter faces a crowd, not one enemy at a time (was 1.5 and 8% before packs mustered)
+  assert.ok(out.smart.around >= 1.95, `awake enemies in sight per attack turn ${out.smart.around}`);
+  assert.ok(out.smart.crowd >= 0.27, `turns with three or more in sight ${out.smart.crowd}`);
   assert.ok(out.smart.win >= out.blind.win + 0.25, 'reading intents and weaknesses matters (smart >= blind + 25 pp)');
   assert.ok(out.random.win <= out.blind.win + 0.05, 'random play is no better than blind');
   if (process.env.STRICT_BALANCE) {   // the production lead's targets, for tuning runs (SIM_RUNS=200)
@@ -287,4 +290,17 @@ test('a vengeful elite bursts on death and hurts the hunter next to it', () => {
   assert.ok(ev.some(e => e.type === 'burst' && e.dmg === 6));
   assert.equal(run.hp, run.maxHp - 6);
   assert.ok(L.pickups.length >= 1, 'elites always drop something');
+});
+
+test('gunfire does not carry through a locked door, and packs open plain ones', () => {
+  let locked = 0, opened = 0;
+  for (let seed = 1; seed <= 12; seed++) for (const realm of [1, 2]) {
+    const run = newRun(seed); run.realm = realm; enterRealm(run);
+    const L = run.level;
+    G.noise(run, 99);
+    for (const e of L.enemies) if (L.zone[e.y * L.w + e.x] > 0) { assert.equal(e.awake, false, 'asleep behind the lock'); locked++; }
+    G.planIntents(run);
+    for (let t = 0; t < 12 && !opened; t++) { run.hp = run.maxHp; for (const v of G.useMedkit(Object.assign(run, { hp: 1, medkits: 9, maxHp: 9999 })).ev) if (v.type === 'door' && v.enemy) opened++; }
+  }
+  assert.ok(locked > 50); assert.ok(opened > 0, 'an enemy opened a door');
 });
