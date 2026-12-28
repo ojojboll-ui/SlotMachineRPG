@@ -129,8 +129,8 @@ export function createScreens(D) {
     if (f % 48 < 32) text(ctx, run ? 'TAP TO CONTINUE' : 'TAP TO BEGIN', VW / 2, H - 84, TEXT, { align: 'center', style: 'display', scale: 2, preset: 'bone' });
     ctx.fillStyle = '#1a0604'; ctx.fillRect(VW / 2 - 50, H - 59, 100, 12);
     led('CREDIT ' + Math.round(wallet.balance).toLocaleString('en-US'), VW / 2, H - 56);
-    text(ctx, 'DEMO PLAY · NO REAL MONEY · RTP 96.00%', VW / 2, H - 26, DIM, { align: 'center' });
-    text(ctx, 'ARROWS/WASD MOVE · SPACE ATTACK · H MEDKIT', VW / 2, H - 14, '#6a5a8e', { align: 'center' });
+    text(ctx, 'DEMO PLAY • NO REAL MONEY • RTP 96.00%', VW / 2, H - 26, DIM, { align: 'center' });
+    text(ctx, 'ARROWS/WASD MOVE • SPACE ATTACK • H MEDKIT', VW / 2, H - 14, '#6a5a8e', { align: 'center' });
     // blinds between pages
     wipe(inPage > PAGE_MS - WIPE_MS ? (inPage - (PAGE_MS - WIPE_MS)) / WIPE_MS : inPage < WIPE_MS && now > PAGE_MS ? 1 - inPage / WIPE_MS : 0);
   }

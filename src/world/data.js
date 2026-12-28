@@ -111,9 +111,9 @@ export const ENEMIES = {
               tell: 'Drifts through closed doors.' },
   servant:  { name: 'Hollow Servant',  hp: 16, atk: 4,  range: 1, speed: 1, sight: 6, look: 'servant', pattern: 'melee', guard: true, weak: ['shot'], resist: ['blade'],
               tell: 'Shields the cultists behind it.' },
-  drowned:  { name: 'Drowned One',     hp: 18, atk: 4,  range: 1, speed: 1, sight: 7, look: 'drowned', pattern: 'melee', relentless: true, weak: ['heavy', 'magic'], resist: ['shot'],
+  drowned:  { name: 'Drowned One',     hp: 16, atk: 4,  range: 1, speed: 1, sight: 7, look: 'drowned', pattern: 'melee', relentless: true, weak: ['heavy', 'magic'], resist: ['shot'],
               tell: 'Chases you at full strength.' },
-  mass:     { name: 'Crawling Mass',   hp: 28, atk: 11, range: 1, speed: 1, sight: 6, look: 'mass', role: 'tank', pattern: 'brute', slow: true, unmoved: true, weak: ['heavy'], resist: ['blade', 'scatter'],
+  mass:     { name: 'Crawling Mass',   hp: 24, atk: 9, range: 1, speed: 1, sight: 6, look: 'mass', role: 'tank', pattern: 'brute', slow: true, unmoved: true, weak: ['heavy'], resist: ['blade', 'scatter'],
               tell: 'Winds up a smash. Step back.' },
   priest:   { name: 'Cult Priest',     hp: 13, atk: 3,  range: 5, speed: 1, sight: 8, look: 'priest', role: 'heal', pattern: 'ranged', keep: 3, heal: 8, drops: 'cartridges', weak: ['blade', 'scatter'], resist: ['magic'],
               tell: 'Mends allies. Kill it first.' },
@@ -122,7 +122,7 @@ export const ENEMIES = {
               tell: 'Wounded, it charges: sidestep.' },
   widow:    { name: 'The Widow in the Paper', hp: 95,  atk: 8,  range: 4, speed: 1, sight: 7, look: 'widow', boss: true, role: 'summon', pattern: 'ranged', summon: 'shade', every: 4, shroud: true, weak: ['scatter', 'blade'], resist: ['shot'],
               tell: 'In paper, only blade and shot.' },
-  waiter:   { name: 'That Which Waits Below', hp: 130, atk: 10,  range: 2, speed: 0, sight: 7, look: 'waiter', boss: true, role: 'summon', pattern: 'sweep', summon: 'drowned', every: 3, grasp: true, unmoved: true, weak: ['heavy'], resist: ['blade'],
+  waiter:   { name: 'That Which Waits Below', hp: 110, atk: 9,  range: 2, speed: 0, sight: 7, look: 'waiter', boss: true, role: 'summon', pattern: 'sweep', summon: 'drowned', every: 3, grasp: true, unmoved: true, weak: ['heavy'], resist: ['blade'],
               tell: 'Wounded, it grabs. Break sight.' },
 };
 // Older screens read dmg as [min, max]; the blow is fixed now.

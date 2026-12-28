@@ -122,7 +122,7 @@ export const LEVELS = {
   },
   crypt: {
     size: 23, roomMax: 10, maxRooms: 11, varietyTries: 8, merge: 30, mergePattern: 'colonnade', maxMerges: 2, mergeMaxArea: 72, loop: 45, widen: 50,
-    doors: { entry: 100, other: 25 }, doorKinds: ['arena', 'vault'], bossMin: 42, chests: 6, enemies: [42, 48], pickups: [26, 30],
+    doors: { entry: 100, other: 25 }, doorKinds: ['arena', 'vault'], bossMin: 42, chests: 6, enemies: [37, 43], pickups: [26, 30],
     maxGroup: 8, budgetScale: 1.3,
     roster: ['drowned', 'mass', 'priest', 'cultist', 'ghoul'],
     props: ['sarcophagus', 'altar'], landmarks: ['idol', 'bone_throne'],

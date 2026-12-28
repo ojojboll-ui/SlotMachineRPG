@@ -51,7 +51,8 @@ export function sceneSprites(L, SPR, A, ENEMIES, cam, now, targetId, dressing) {
       x: a.x + (cam.x - a.x) / toward * lunge, y: a.y + (cam.y - a.y) / toward * lunge, img, h: farScale(s.h, toward),
       lift: e.dead ? 0 : Math.sin(now / 420 + e.id) * 0.01,
       flash: a.hurt > 0.82 ? 1 : 0,                                   // one white frame on the hit
-      tintC: a.heal > 0.3 ? [90, 255, 110] : null, tintK: a.heal > 0.3 ? a.heal * 0.5 : 0,
+      tintC: a.heal > 0.3 ? [90, 255, 110] : e.elite && !e.dead ? [255, 200, 70] : null,      // elites shimmer gold
+      tintK: a.heal > 0.3 ? a.heal * 0.5 : e.elite ? 0.16 + Math.sin(now / 260 + e.id) * 0.08 : 0,
       dx: a.hurt > 0 ? a.hurt * 0.04 : 0,
       bright: e.awake ? 0.5 : 0.3, fogK: e.awake ? 0.35 : 0.55, minLight: 0.55,
       rimK: e.id === targetId && !e.dead ? 1.0 : undefined, shadow: D.boss ? 0.45 : 0.3,

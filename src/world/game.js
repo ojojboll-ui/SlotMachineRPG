@@ -50,7 +50,7 @@
 import { HERO, STEADY, WEAPONS, WEAPON_ORDER, ENEMIES, ELITE, ELITES, ELITE_ORDER, REALMS, KEY_NAMES, LINE_HIT, LINE_WARD,
          LINE_HEAL, LINE_TOME, TOME_STUN, ROW_TOME, ROW_WARD, EYE_HIT, SILVER_HIT, SILVER_GRAND, CHEST, SPELLS, SPELL_ORDER,
          AMMO_NAMES, WEAK_MULT, RESIST_MULT } from './data.js';
-import { generate, bfs, T, DIRS, isDoorTile, makeEnemy } from './maze.js';
+import { generate, bfs, T, DIRS, isDoorTile, makeEnemy, gridLine, sightLine } from './maze.js';
 import { seededRng } from '../rng.js';
 
 export function newRun(seed) {
@@ -119,24 +119,9 @@ const blocked = (L, x, y) => !passable(L, x, y) || !!enemyAt(L, x, y) || !!chest
 const free = (L, x, y) => !blocked(L, x, y) && !(L.player.x === x && L.player.y === y);
 
 /** Tiles in a line from a to b, both ends excluded, are all see-through. */
-export function lineOfSight(L, ax, ay, bx, by) {
-  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3;
-  for (let i = 1; i < n; i++) {
-    const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n);
-    if ((x !== ax || y !== ay) && (x !== bx || y !== by) && opaque(L, x, y)) return false;
-  }
-  return true;
-}
+export const lineOfSight = (L, ax, ay, bx, by) => sightLine((x, y) => opaque(L, x, y), ax, ay, bx, by);
 /** The tiles on the line from a to b, ends excluded, in order. */
-function lineTiles(ax, ay, bx, by) {
-  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3, out = [];
-  for (let i = 1; i < n; i++) {
-    const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n);
-    if ((x === ax && y === ay) || (x === bx && y === by)) continue;
-    const l = out[out.length - 1]; if (!l || l[0] !== x || l[1] !== y) out.push([x, y]);
-  }
-  return out;
-}
+function lineTiles(ax, ay, bx, by) { const out = []; gridLine(ax, ay, bx, by, (x, y) => { out.push([x, y]); return false; }); return out; }
 /** A shot from enemy e to the hunter: line of sight and no other enemy in the way. */
 export function clearShot(L, e) {
   const p = L.player;

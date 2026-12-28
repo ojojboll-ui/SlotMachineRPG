@@ -33,7 +33,7 @@ import { openInfo } from './info.js';
 import { DEMO_BALANCE } from '../config.js';
 
 const VW = 240;
-const SAVE_VERSION = 4;   // bump whenever levels or the run's shape change, so old saves are not loaded into new maps
+const SAVE_VERSION = 5;   // bump whenever levels or the run's shape change, so old saves are not loaded into new maps
 let VH = 150;
 // UI palette (art-direction.md §3.1)
 export const PAL = {
@@ -49,7 +49,9 @@ const WEAPON_SFX = { sabre: 'sabre', revolver: 'revolver', shotgun: 'coachgun', 
 const CELL_W = 34, CELL_H = 30, REEL_GAP = 2, W5 = 5 * CELL_W + 4 * REEL_GAP, X0 = (VW - W5) >> 1;
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const fmtK = n => (n >= 100000 ? Math.round(n / 1000) + 'K' : n >= 10000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(Math.round(n)));
-const wait = ms => new Promise(r => setTimeout(r, ms));
+let pace = 1;      // below 1 while a crowd takes its turn, so six enemies do not take three times as long as two
+const wait = ms => new Promise(r => setTimeout(r, ms * pace));
+const paceFor = ev => { const n = ev.filter(e => e.type === 'enemyAtk' || e.type === 'enemyHeal' || e.type === 'hurt').length; return n <= 2 ? 1 : Math.max(0.45, 2.4 / n); };
 const ease = t => 1 - (1 - t) * (1 - t);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ename = e => (e.elite ? ELITES[e.elite].name + ' ' : '') + ENEMIES[e.type].name;
@@ -323,8 +325,8 @@ export function startApp() {
 
   async function runEvents(ev) {
     busy = true; wakeBatch = 0;
-    for (const e of ev) await playEvent(e);
-    busy = false;
+    pace = paceFor(ev); for (const e of ev) await playEvent(e);
+    pace = 1; busy = false;
     afterTurn();
   }
   function afterTurn() {
@@ -513,7 +515,7 @@ export function startApp() {
     } else rowHits = [];
     await runEventsInline(out.ev);
   }
-  async function runEventsInline(ev) { for (const e of ev) await playEvent(e); }
+  async function runEventsInline(ev) { pace = paceFor(ev); for (const e of ev) await playEvent(e); pace = 1; }
 
   /** Finish a round the page was closed in the middle of: take a pending strike, then play out free spins. */
   function resumeRound() {
@@ -602,7 +604,8 @@ export function startApp() {
   function weaponFire(w) {
     gfxEvent({ type: 'fire', weapon: w }, { PFX, A, cam, run, ENEMIES, WEAPONS, fx });   // [gfx]
     if (w === 'sabre') { fx.swing = 1; sfx('sabre'); }
-    else { fx.recoil = 1; fx.flash = Math.max(fx.flash, 0.08); sfx(WEAPON_SFX[w] || 'revolver'); }
+    else { fx.recoil = 1; fx.flash = Math.max(fx.flash, 0.08); sfx(WEAPON_SFX[w] || 'revolver');
+      if (w !== 'revolver') setTimeout(() => FX.burst(VW / 2 + 66, VH - 58, { n: w === 'shotgun' ? 2 : 1, cols: w === 'shotgun' ? ['#d83a2a', '#e0b040'] : ['#fff0a0'], speed: 46, up: 90, spread: 0.7, g: 340, floor: VH - 5, life: 0.9, size: 3 }), 190); }
   }
 
   // ------------------------------------------------------------------------------------------------ strike window
@@ -619,7 +622,10 @@ export function startApp() {
     SW.offers = windowOffers(wallet, SW.pend);
     SW.reels = SW.offers.respin ? respinReels(run, SW.pend, wallet) : null;
     SW.best = SW.reels && SW.reels.some(r => r.killChance !== null) ? SW.reels.reduce((b, r) => (r.killChance > b.killChance ? r : b), SW.reels[0]).reel : -1;
-    if (SW.best >= 0 && !(SW.reels[SW.best].killChance > 0)) SW.best = -1;
+    if (SW.best >= 0 && !(SW.reels[SW.best].killChance > 0)) {      // nothing can kill: point at the reel that adds the most damage
+      const b = SW.reels.reduce((m, r) => (r.meanDmg > m.meanDmg ? r : m), SW.reels[0]);
+      SW.best = b.meanDmg > ((SW.prev && SW.prev.targetDmg) || 0) + 1 ? b.reel : -1;
+    }
     SW.cheap = SW.reels ? SW.reels.reduce((b, r) => (r.price < b.price ? r : b), SW.reels[0]).reel : -1;
     if (SW.mode === 'choose' && !SW.offers.respin && !SW.offers.gamble) { const s = SW; setTimeout(() => { if (SW === s && SW.mode === 'choose') takeStrike(null); }, 650); }
   }
@@ -826,9 +832,18 @@ export function startApp() {
     lastLook = cam.look;
     return since > (still ? 48 : slowMs > 11 ? 30 : 0);
   }
-  let lastLook = 0;
+  let lastLook = 0, boltAt = 0;
+  /** The storm over the manor: a soft double flash every half minute or so. Off under prefers-reduced-motion. */
+  function lightning(L) {
+    if (L.realm.id !== 'mansion' || calm) return 0;
+    if (now > boltAt + 600) { boltAt = now + 16000 + Math.random() * 20000; return 0; }
+    const t = now - boltAt; if (t < 0) return 0;
+    return t < 90 ? 0.7 : t < 170 ? 0.15 : Math.max(0, 0.8 * (1 - (t - 170) / 430));
+  }
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function drawView(L) {
-    if (viewDue(L)) { lastView = now; view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now }); v32.set(view.buf); }
+    const storm = lightning(L);
+    if (storm || viewDue(L)) { lastView = now; view.render({ L, ...RG, ambient: storm ? RG.ambient.map((v, i) => v + storm * [0.5, 0.55, 0.75][i]) : RG.ambient, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now }); v32.set(view.buf); }
     ctx.putImageData(vimg, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
     const inReach = new Set(G.targets(run)), chosen = scene === 'play' && !run.over ? (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target) : G.currentTarget(run, 12)) : null;
@@ -1033,10 +1048,10 @@ export function startApp() {
       case 'strike': return [it.threat ? `CLAWS YOU FOR ${d}` : `STRIKES FOR ${d}`, it.threat];
       case 'lunge': return [`LUNGES FOR ${d}`, it.threat];
       case 'aim': return [it.threat ? `AIMS AT YOU: ${d}` : `AIMS: ${d}`, it.threat];
-      case 'windup': return [it.charge ? `CHARGES: ${d} · SIDESTEP` : `WINDS UP: ${d} · STEP AWAY`, it.threat];
+      case 'windup': return [it.charge ? `CHARGES: ${d} • SIDESTEP` : `WINDS UP: ${d} • STEP AWAY`, it.threat];
       case 'heal': return [`MENDS AN ALLY +${d}`, false];
       case 'summon': return ['CALLS A MINION', false];
-      case 'grasp': return ['GRASPS · BREAK SIGHT', it.threat];
+      case 'grasp': return ['GRASPS • BREAK SIGHT', it.threat];
       case 'shroud': return ['FOLDS INTO PAPER', false];
       case 'move': return [it.retreat ? 'BACKS AWAY' : 'MOVES', false];
       case 'idle': return [it.stunned ? `STUNNED ${it.stunned}` : 'WAITS', false];
@@ -1073,7 +1088,7 @@ export function startApp() {
     if (it) {
       const ic = e.intent ? INTENT_ICON[e.intent.kind] : 'idle';
       drawIcon(ctx, ic || 'idle', x + 8, y + 28, it[1] ? '#ff4a3a' : DIM);
-      text(ctx, okReach ? it[0] : it[0] + ' · OUT OF REACH', x + 15, y + 25, it[1] ? '#ff7a6a' : '#c8bce0', { style: 'outline' });
+      text(ctx, okReach ? it[0] : it[0] + ' • OUT OF REACH', x + 15, y + 25, it[1] ? '#ff7a6a' : '#c8bce0', { style: 'outline' });
     }
     if (tell) text(ctx, tell, x + 4, y + 36, '#b8acd8', { style: 'outline' });
   }
@@ -1120,7 +1135,7 @@ export function startApp() {
     const bw = 64, bh = 34, g = 4, x0 = (VW - (bw * 2 + g)) / 2, y0 = VH - 2 * (bh + g) - 14;
     ctx.fillStyle = 'rgba(16,6,26,0.92)'; ctx.fillRect(x0 - 8, y0 - 18, bw * 2 + g + 16, 2 * (bh + g) + 22);
     ctx.fillStyle = ARCANE; ctx.fillRect(x0 - 8, y0 - 18, bw * 2 + g + 16, 1);
-    text(ctx, 'BLACK MAGIC · NO SPIN', VW / 2, y0 - 13, '#e0c0ff', { align: 'center', style: 'outline' });
+    text(ctx, 'BLACK MAGIC • NO SPIN', VW / 2, y0 - 13, '#e0c0ff', { align: 'center', style: 'outline' });
     SPELL_ORDER.forEach((k, i) => {
       const Sp = SPELLS[k], x = x0 + (i % 2) * (bw + g), y = y0 + ((i / 2) | 0) * (bh + g), have = run.spells[k];
       button(x, y, bw, bh, Sp.short, () => act('spell:' + k), { enabled: have > 0 && !busy, tone: 'arcane', badge: have, sub: `${i + 1}` });
@@ -1357,8 +1372,11 @@ export function startApp() {
         if (rr.killChance !== null) {
           const kc = Math.round(rr.killChance * 100), good = rr.reel === SW.best;
           ctx.fillStyle = 'rgba(7,4,11,0.82)'; ctx.fillRect(rx, slotY + CELL_H * 3 - 10, CELL_W, 10);
+          if (!kc) text(ctx, '~' + Math.round(rr.meanDmg) + ' DMG', rx + CELL_W / 2, slotY + CELL_H * 3 - 9, good ? GOLD : DIM, { align: 'center', style: 'outline' });
+          else {
           if (kc < 100) drawIcon(ctx, 'skull', rx + 5, slotY + CELL_H * 3 - 5, good ? '#ffffff' : kc ? '#e8dcb8' : '#5a5070');
-          text(ctx, kc + '%', rx + CELL_W - 2, slotY + CELL_H * 3 - 9, good ? GOLD : kc ? TEXT : '#5a5070', { align: 'right', style: 'outline' });
+          text(ctx, kc + '%', rx + CELL_W - 2, slotY + CELL_H * 3 - 9, good ? GOLD : TEXT, { align: 'right', style: 'outline' });
+          }
           if (good) { ctx.strokeStyle = (now / 200 | 0) % 2 ? GOLD : BRASS[4]; ctx.strokeRect(rx - 0.5, slotY - 0.5, CELL_W + 1, CELL_H * 3 + 1); }
         }
         // price tab in the LED row
@@ -1384,12 +1402,12 @@ export function startApp() {
         const a = (now - SW.coin.t1);
         if (a < 60) { drawCoin(cx, cy, face, 1); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 6, cy - 22); ctx.lineTo(cx + 3, cy - 4); ctx.lineTo(cx - 4, cy + 6); ctx.lineTo(cx + 5, cy + 22); ctx.stroke(); ctx.lineWidth = 1; }
         text(ctx, 'LOST', cx, cy - 6, TEXT, { align: 'center', style: 'display', scale: 2, preset: 'blood' });
-        text(ctx, 'LINES GONE · ROW STAYS', cx, slotY + CELL_H * 3 - 10, '#ff8a6a', { align: 'center', style: 'outline' });
+        text(ctx, 'LINES GONE • ROW STAYS', cx, slotY + CELL_H * 3 - 10, '#ff8a6a', { align: 'center', style: 'outline' });
       } else {
         drawCoin(cx, cy, face, wk);
         if (SW.mode === 'flip' && SW.coin.done && SW.coin.won) text(ctx, `×${SW.pend.lineMult}`, cx + 34, cy - 10, TEXT, { align: 'left', style: 'display', scale: 2, preset: 'gold' });
       }
-      if (SW.mode === 'gamble') text(ctx, `WIN: LINES ×${Math.max(1, SW.pend.lineMult) * 2} · LOSE: LINES GONE`, cx, slotY + CELL_H * 3 - 10, '#c8bce0', { align: 'center', style: 'outline' });
+      if (SW.mode === 'gamble') text(ctx, `WIN: LINES ×${Math.max(1, SW.pend.lineMult) * 2} • LOSE: LINES GONE`, cx, slotY + CELL_H * 3 - 10, '#c8bce0', { align: 'center', style: 'outline' });
     }
   }
   const coinCache = {};

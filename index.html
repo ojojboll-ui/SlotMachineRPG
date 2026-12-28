@@ -781,7 +781,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     },
     drowned: {
       name: "Drowned One",
-      hp: 18,
+      hp: 16,
       atk: 4,
       range: 1,
       speed: 1,
@@ -795,8 +795,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     },
     mass: {
       name: "Crawling Mass",
-      hp: 28,
-      atk: 11,
+      hp: 24,
+      atk: 9,
       range: 1,
       speed: 1,
       sight: 6,
@@ -866,8 +866,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     },
     waiter: {
       name: "That Which Waits Below",
-      hp: 130,
-      atk: 10,
+      hp: 110,
+      atk: 9,
       range: 2,
       speed: 0,
       sight: 7,
@@ -1098,7 +1098,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       doorKinds: ["arena", "vault"],
       bossMin: 42,
       chests: 6,
-      enemies: [42, 48],
+      enemies: [37, 43],
       pickups: [26, 30],
       maxGroup: 8,
       budgetScale: 1.3,
@@ -1157,14 +1157,29 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     }
     return { dist, prev };
   }
-  function sightLine(opaque2, ax, ay, bx, by) {
-    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3;
-    for (let i = 1; i < n; i++) {
-      const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n);
-      if ((x !== ax || y !== ay) && (x !== bx || y !== by) && opaque2(x, y)) return false;
+  function gridLine(ax, ay, bx, by, visit, corner) {
+    const nx = Math.abs(bx - ax), ny = Math.abs(by - ay), sx = Math.sign(bx - ax), sy = Math.sign(by - ay);
+    let x = ax, y = ay, i = 0, j = 0;
+    while (i < nx || j < ny) {
+      const d = (1 + 2 * i) * ny - (1 + 2 * j) * nx;
+      if (d === 0) {
+        if (corner && corner(x + sx, y, x, y + sy)) return false;
+        x += sx;
+        y += sy;
+        i++;
+        j++;
+      } else if (d < 0) {
+        x += sx;
+        i++;
+      } else {
+        y += sy;
+        j++;
+      }
+      if ((x !== bx || y !== by) && visit(x, y)) return false;
     }
     return true;
   }
+  var sightLine = (opaque2, ax, ay, bx, by) => gridLine(ax, ay, bx, by, opaque2, (x1, y1, x2, y2) => opaque2(x1, y1) && opaque2(x2, y2));
   function seesFrom(opaque2, px, py, dir, tx, ty, max = 10) {
     const [fx, fy] = DIRS[dir], dx = tx - px, dy = ty - py;
     const fwd = dx * fx + dy * fy, side = Math.abs(dx * fy - dy * fx);
@@ -2370,22 +2385,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   var chestAt = (L, x, y) => L.chests.find((c) => c.x === x && c.y === y);
   var blocked = (L, x, y) => !passable(L, x, y) || !!enemyAt(L, x, y) || !!chestAt(L, x, y);
   var free = (L, x, y) => !blocked(L, x, y) && !(L.player.x === x && L.player.y === y);
-  function lineOfSight(L, ax, ay, bx, by) {
-    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3;
-    for (let i = 1; i < n; i++) {
-      const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n);
-      if ((x !== ax || y !== ay) && (x !== bx || y !== by) && opaque(L, x, y)) return false;
-    }
-    return true;
-  }
+  var lineOfSight = (L, ax, ay, bx, by) => sightLine((x, y) => opaque(L, x, y), ax, ay, bx, by);
   function lineTiles(ax, ay, bx, by) {
-    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3, out = [];
-    for (let i = 1; i < n; i++) {
-      const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n);
-      if (x === ax && y === ay || x === bx && y === by) continue;
-      const l = out[out.length - 1];
-      if (!l || l[0] !== x || l[1] !== y) out.push([x, y]);
-    }
+    const out = [];
+    gridLine(ax, ay, bx, by, (x, y) => {
+      out.push([x, y]);
+      return false;
+    });
     return out;
   }
   function clearShot(L, e) {
@@ -6159,8 +6165,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
         lift: e.dead ? 0 : Math.sin(now2 / 420 + e.id) * 0.01,
         flash: a.hurt > 0.82 ? 1 : 0,
         // one white frame on the hit
-        tintC: a.heal > 0.3 ? [90, 255, 110] : null,
-        tintK: a.heal > 0.3 ? a.heal * 0.5 : 0,
+        tintC: a.heal > 0.3 ? [90, 255, 110] : e.elite && !e.dead ? [255, 200, 70] : null,
+        // elites shimmer gold
+        tintK: a.heal > 0.3 ? a.heal * 0.5 : e.elite ? 0.16 + Math.sin(now2 / 260 + e.id) * 0.08 : 0,
         dx: a.hurt > 0 ? a.hurt * 0.04 : 0,
         bright: e.awake ? 0.5 : 0.3,
         fogK: e.awake ? 0.35 : 0.55,
@@ -6543,7 +6550,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   function buildFirstPerson() {
     const cv = (f) => toCanvas(f);
     return {
-      revolver: { frames: [0, 1, 2, 3].map((f) => cv(revolver2(f))), x: 120 - 46 + 14, anchor: ANCHOR.revolver },
+      revolver: { frames: [0, 1, 2, 3].map((f) => cv(revolver2(f))), x: 120 - 46 + 28, anchor: ANCHOR.revolver },
       shotgun: { frames: [0, 1, 2, 3].map((f) => cv(coachGun(f))), x: 120 - 13 + 18, anchor: ANCHOR.shotgun },
       rifle: { frames: [0, 1, 2, 3].map((f) => cv(rifle(f))), x: 120 - 10 + 18, anchor: ANCHOR.rifle },
       sabre: { frames: [0, 1, 2, 3].map((f) => cv(sabre2(f))), x: 112, anchor: [0, 0] },
@@ -7514,8 +7521,8 @@ void main(){
       ctx.fillStyle = "#1a0604";
       ctx.fillRect(VW2 / 2 - 50, H3 - 59, 100, 12);
       led("CREDIT " + Math.round(wallet.balance).toLocaleString("en-US"), VW2 / 2, H3 - 56);
-      text2(ctx, "DEMO PLAY \xB7 NO REAL MONEY \xB7 RTP 96.00%", VW2 / 2, H3 - 26, DIM2, { align: "center" });
-      text2(ctx, "ARROWS/WASD MOVE \xB7 SPACE ATTACK \xB7 H MEDKIT", VW2 / 2, H3 - 14, "#6a5a8e", { align: "center" });
+      text2(ctx, "DEMO PLAY \u2022 NO REAL MONEY \u2022 RTP 96.00%", VW2 / 2, H3 - 26, DIM2, { align: "center" });
+      text2(ctx, "ARROWS/WASD MOVE \u2022 SPACE ATTACK \u2022 H MEDKIT", VW2 / 2, H3 - 14, "#6a5a8e", { align: "center" });
       wipe(inPage > PAGE_MS - WIPE_MS ? (inPage - (PAGE_MS - WIPE_MS)) / WIPE_MS : inPage < WIPE_MS && now2 > PAGE_MS ? 1 - inPage / WIPE_MS : 0);
     }
     function pageHow(H3) {
@@ -9281,7 +9288,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
 
   // src/ui/app.js
   var VW = 240;
-  var SAVE_VERSION = 4;
+  var SAVE_VERSION = 5;
   var VH = 150;
   var PAL2 = {
     INK: "#07040b",
@@ -9312,7 +9319,12 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
   var X0 = VW - W5 >> 1;
   var fmt2 = (n) => Math.round(n).toLocaleString("en-US");
   var fmtK = (n) => n >= 1e5 ? Math.round(n / 1e3) + "K" : n >= 1e4 ? (n / 1e3).toFixed(1).replace(".0", "") + "K" : String(Math.round(n));
-  var wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  var pace = 1;
+  var wait = (ms) => new Promise((r) => setTimeout(r, ms * pace));
+  var paceFor = (ev) => {
+    const n = ev.filter((e) => e.type === "enemyAtk" || e.type === "enemyHeal" || e.type === "hurt").length;
+    return n <= 2 ? 1 : Math.max(0.45, 2.4 / n);
+  };
   var ease = (t) => 1 - (1 - t) * (1 - t);
   var clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
   var ename = (e) => (e.elite ? ELITES[e.elite].name + " " : "") + ENEMIES[e.type].name;
@@ -9802,7 +9814,9 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     async function runEvents(ev) {
       busy = true;
       wakeBatch = 0;
+      pace = paceFor(ev);
       for (const e of ev) await playEvent(e);
+      pace = 1;
       busy = false;
       afterTurn();
     }
@@ -10247,7 +10261,9 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       await runEventsInline(out2.ev);
     }
     async function runEventsInline(ev) {
+      pace = paceFor(ev);
       for (const e of ev) await playEvent(e);
+      pace = 1;
     }
     function resumeRound() {
       const pr = store.get("round");
@@ -10405,6 +10421,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         fx.recoil = 1;
         fx.flash = Math.max(fx.flash, 0.08);
         sfx(WEAPON_SFX[w] || "revolver");
+        if (w !== "revolver") setTimeout(() => FX.burst(VW / 2 + 66, VH - 58, { n: w === "shotgun" ? 2 : 1, cols: w === "shotgun" ? ["#d83a2a", "#e0b040"] : ["#fff0a0"], speed: 46, up: 90, spread: 0.7, g: 340, floor: VH - 5, life: 0.9, size: 3 }), 190);
       }
     }
     function strikeWindow(pend) {
@@ -10420,7 +10437,10 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       SW.offers = windowOffers(wallet, SW.pend);
       SW.reels = SW.offers.respin ? respinReels(run, SW.pend, wallet) : null;
       SW.best = SW.reels && SW.reels.some((r) => r.killChance !== null) ? SW.reels.reduce((b, r) => r.killChance > b.killChance ? r : b, SW.reels[0]).reel : -1;
-      if (SW.best >= 0 && !(SW.reels[SW.best].killChance > 0)) SW.best = -1;
+      if (SW.best >= 0 && !(SW.reels[SW.best].killChance > 0)) {
+        const b = SW.reels.reduce((m, r) => r.meanDmg > m.meanDmg ? r : m, SW.reels[0]);
+        SW.best = b.meanDmg > (SW.prev && SW.prev.targetDmg || 0) + 1 ? b.reel : -1;
+      }
       SW.cheap = SW.reels ? SW.reels.reduce((b, r) => r.price < b.price ? r : b, SW.reels[0]).reel : -1;
       if (SW.mode === "choose" && !SW.offers.respin && !SW.offers.gamble) {
         const s = SW;
@@ -10729,11 +10749,23 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       lastLook = cam.look;
       return since > (still ? 48 : slowMs > 11 ? 30 : 0);
     }
-    let lastLook = 0;
+    let lastLook = 0, boltAt = 0;
+    function lightning(L) {
+      if (L.realm.id !== "mansion" || calm) return 0;
+      if (now2 > boltAt + 600) {
+        boltAt = now2 + 16e3 + Math.random() * 2e4;
+        return 0;
+      }
+      const t = now2 - boltAt;
+      if (t < 0) return 0;
+      return t < 90 ? 0.7 : t < 170 ? 0.15 : Math.max(0, 0.8 * (1 - (t - 170) / 430));
+    }
+    const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     function drawView(L) {
-      if (viewDue(L)) {
+      const storm = lightning(L);
+      if (storm || viewDue(L)) {
         lastView = now2;
-        view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now2 });
+        view.render({ L, ...RG, ambient: storm ? RG.ambient.map((v, i) => v + storm * [0.5, 0.55, 0.75][i]) : RG.ambient, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now2 });
         v32.set(view.buf);
       }
       ctx.putImageData(vimg, 0, 0);
@@ -11024,13 +11056,13 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         case "aim":
           return [it.threat ? `AIMS AT YOU: ${d}` : `AIMS: ${d}`, it.threat];
         case "windup":
-          return [it.charge ? `CHARGES: ${d} \xB7 SIDESTEP` : `WINDS UP: ${d} \xB7 STEP AWAY`, it.threat];
+          return [it.charge ? `CHARGES: ${d} \u2022 SIDESTEP` : `WINDS UP: ${d} \u2022 STEP AWAY`, it.threat];
         case "heal":
           return [`MENDS AN ALLY +${d}`, false];
         case "summon":
           return ["CALLS A MINION", false];
         case "grasp":
-          return ["GRASPS \xB7 BREAK SIGHT", it.threat];
+          return ["GRASPS \u2022 BREAK SIGHT", it.threat];
         case "shroud":
           return ["FOLDS INTO PAPER", false];
         case "move":
@@ -11095,7 +11127,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       if (it) {
         const ic = e.intent ? INTENT_ICON[e.intent.kind] : "idle";
         drawIcon(ctx, ic || "idle", x + 8, y + 28, it[1] ? "#ff4a3a" : DIM);
-        text(ctx, okReach ? it[0] : it[0] + " \xB7 OUT OF REACH", x + 15, y + 25, it[1] ? "#ff7a6a" : "#c8bce0", { style: "outline" });
+        text(ctx, okReach ? it[0] : it[0] + " \u2022 OUT OF REACH", x + 15, y + 25, it[1] ? "#ff7a6a" : "#c8bce0", { style: "outline" });
       }
       if (tell) text(ctx, tell, x + 4, y + 36, "#b8acd8", { style: "outline" });
     }
@@ -11147,7 +11179,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       ctx.fillRect(x0 - 8, y0 - 18, bw * 2 + g + 16, 2 * (bh + g) + 22);
       ctx.fillStyle = ARCANE;
       ctx.fillRect(x0 - 8, y0 - 18, bw * 2 + g + 16, 1);
-      text(ctx, "BLACK MAGIC \xB7 NO SPIN", VW / 2, y0 - 13, "#e0c0ff", { align: "center", style: "outline" });
+      text(ctx, "BLACK MAGIC \u2022 NO SPIN", VW / 2, y0 - 13, "#e0c0ff", { align: "center", style: "outline" });
       SPELL_ORDER.forEach((k, i) => {
         const Sp = SPELLS[k], x = x0 + i % 2 * (bw + g), y = y0 + (i / 2 | 0) * (bh + g), have = run.spells[k];
         button(x, y, bw, bh, Sp.short, () => act("spell:" + k), { enabled: have > 0 && !busy, tone: "arcane", badge: have, sub: `${i + 1}` });
@@ -11520,8 +11552,11 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
             const kc = Math.round(rr.killChance * 100), good = rr.reel === SW.best;
             ctx.fillStyle = "rgba(7,4,11,0.82)";
             ctx.fillRect(rx, slotY + CELL_H * 3 - 10, CELL_W, 10);
-            if (kc < 100) drawIcon(ctx, "skull", rx + 5, slotY + CELL_H * 3 - 5, good ? "#ffffff" : kc ? "#e8dcb8" : "#5a5070");
-            text(ctx, kc + "%", rx + CELL_W - 2, slotY + CELL_H * 3 - 9, good ? GOLD : kc ? TEXT : "#5a5070", { align: "right", style: "outline" });
+            if (!kc) text(ctx, "~" + Math.round(rr.meanDmg) + " DMG", rx + CELL_W / 2, slotY + CELL_H * 3 - 9, good ? GOLD : DIM, { align: "center", style: "outline" });
+            else {
+              if (kc < 100) drawIcon(ctx, "skull", rx + 5, slotY + CELL_H * 3 - 5, good ? "#ffffff" : kc ? "#e8dcb8" : "#5a5070");
+              text(ctx, kc + "%", rx + CELL_W - 2, slotY + CELL_H * 3 - 9, good ? GOLD : TEXT, { align: "right", style: "outline" });
+            }
             if (good) {
               ctx.strokeStyle = (now2 / 200 | 0) % 2 ? GOLD : BRASS[4];
               ctx.strokeRect(rx - 0.5, slotY - 0.5, CELL_W + 1, CELL_H * 3 + 1);
@@ -11571,12 +11606,12 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
             ctx.lineWidth = 1;
           }
           text(ctx, "LOST", cx, cy - 6, TEXT, { align: "center", style: "display", scale: 2, preset: "blood" });
-          text(ctx, "LINES GONE \xB7 ROW STAYS", cx, slotY + CELL_H * 3 - 10, "#ff8a6a", { align: "center", style: "outline" });
+          text(ctx, "LINES GONE \u2022 ROW STAYS", cx, slotY + CELL_H * 3 - 10, "#ff8a6a", { align: "center", style: "outline" });
         } else {
           drawCoin(cx, cy, face, wk);
           if (SW.mode === "flip" && SW.coin.done && SW.coin.won) text(ctx, `\xD7${SW.pend.lineMult}`, cx + 34, cy - 10, TEXT, { align: "left", style: "display", scale: 2, preset: "gold" });
         }
-        if (SW.mode === "gamble") text(ctx, `WIN: LINES \xD7${Math.max(1, SW.pend.lineMult) * 2} \xB7 LOSE: LINES GONE`, cx, slotY + CELL_H * 3 - 10, "#c8bce0", { align: "center", style: "outline" });
+        if (SW.mode === "gamble") text(ctx, `WIN: LINES \xD7${Math.max(1, SW.pend.lineMult) * 2} \u2022 LOSE: LINES GONE`, cx, slotY + CELL_H * 3 - 10, "#c8bce0", { align: "center", style: "outline" });
       }
     }
     const coinCache = {};

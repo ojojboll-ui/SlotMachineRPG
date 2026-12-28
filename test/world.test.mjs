@@ -314,3 +314,14 @@ test('every solid prop, pickup and decoration the levels place has a sprite: not
   }
   for (const k of kinds) assert.ok(new RegExp(`\\b${k}: \\{ img`).test(art), `sprite for ${k}`);
 });
+
+test('sight is exact and mutual: no peeking between walls that touch at a corner', () => {
+  const run = newRun(1); enterRealm(run); const L = run.level;
+  L.w = 9; L.h = 9; L.tiles = new Uint8Array(81); L.doors = {};
+  L.tiles[4 * 9 + 5] = T.WALL;
+  assert.ok(G.lineOfSight(L, 4, 4, 6, 6), 'past one corner');
+  L.tiles[5 * 9 + 4] = T.WALL;
+  assert.ok(!G.lineOfSight(L, 4, 4, 6, 6), 'not through the crack');
+  const r = seededRng(4); for (let i = 0; i < 81; i++) L.tiles[i] = r.int(4) ? T.FLOOR : T.WALL;
+  for (let a = 0; a < 81; a++) for (let b = 0; b < 81; b++) assert.equal(G.lineOfSight(L, a % 9, a / 9 | 0, b % 9, b / 9 | 0), G.lineOfSight(L, b % 9, b / 9 | 0, a % 9, a / 9 | 0));
+});

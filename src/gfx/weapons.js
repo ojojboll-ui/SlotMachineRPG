@@ -113,7 +113,7 @@ const ANCHOR = { revolver: [46, 3], shotgun: [13, 7], rifle: [10, 9] };   // muz
 export function buildFirstPerson() {
   const cv = f => toCanvas(f);
   return {
-    revolver: { frames: [0, 1, 2, 3].map(f => cv(revolver(f))), x: 120 - 46 + 14, anchor: ANCHOR.revolver },
+    revolver: { frames: [0, 1, 2, 3].map(f => cv(revolver(f))), x: 120 - 46 + 28, anchor: ANCHOR.revolver },
     shotgun: { frames: [0, 1, 2, 3].map(f => cv(coachGun(f))), x: 120 - 13 + 18, anchor: ANCHOR.shotgun },
     rifle: { frames: [0, 1, 2, 3].map(f => cv(rifle(f))), x: 120 - 10 + 18, anchor: ANCHOR.rifle },
     sabre: { frames: [0, 1, 2, 3].map(f => cv(sabre(f))), x: 112, anchor: [0, 0] },

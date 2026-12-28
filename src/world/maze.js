@@ -36,15 +36,25 @@ export function bfs(map, sx, sy, block) {
   return { dist, prev };
 }
 
-/** Line of sight between two tiles, ends excluded; the same sampling as game.js lineOfSight. */
-export function sightLine(opaque, ax, ay, bx, by) {
-  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3;
-  for (let i = 1; i < n; i++) {
-    const x = Math.round(ax + (bx - ax) * i / n), y = Math.round(ay + (by - ay) * i / n);
-    if ((x !== ax || y !== ay) && (x !== bx || y !== by) && opaque(x, y)) return false;
+/**
+ * Walk the tiles that the straight line between two tile centres crosses, ends excluded: exactly what the eye (and the
+ * raycaster) meets. visit(x, y) and corner(x1, y1, x2, y2), called where the line passes exactly between two tiles that
+ * touch at a corner, return true to stop. Returns false when stopped.
+ */
+export function gridLine(ax, ay, bx, by, visit, corner) {
+  const nx = Math.abs(bx - ax), ny = Math.abs(by - ay), sx = Math.sign(bx - ax), sy = Math.sign(by - ay);
+  let x = ax, y = ay, i = 0, j = 0;
+  while (i < nx || j < ny) {
+    const d = (1 + 2 * i) * ny - (1 + 2 * j) * nx;
+    if (d === 0) { if (corner && corner(x + sx, y, x, y + sy)) return false; x += sx; y += sy; i++; j++; }
+    else if (d < 0) { x += sx; i++; } else { y += sy; j++; }
+    if ((x !== bx || y !== by) && visit(x, y)) return false;
   }
   return true;
 }
+
+/** Line of sight between two tiles, ends excluded. No peeking through the crack where two walls touch corner to corner. */
+export const sightLine = (opaque, ax, ay, bx, by) => gridLine(ax, ay, bx, by, opaque, (x1, y1, x2, y2) => opaque(x1, y1) && opaque(x2, y2));
 
 /** Would a hunter at (px, py) facing dir see tile (tx, ty)? The same cone as game.js inView. */
 export function seesFrom(opaque, px, py, dir, tx, ty, max = 10) {
