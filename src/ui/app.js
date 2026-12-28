@@ -364,7 +364,7 @@ export function startApp() {
       case 'sfx': sfx(e.name === 'error' ? 'locked' : e.name); break;
       case 'bump': sfx('bump'); fx.shake = Math.max(fx.shake, 1.5); break;
       case 'move': break;
-      case 'door': { sfx('door'); const k = e.y * L.w + e.x; doorShown[k] = 0.001; if (G.tileAt(L, e.x, e.y) !== T.DOOR) sfx('unlock', { delay: 0.12 }); await wait(160); break; }
+      case 'door': { if (e.enemy) { const d = Math.hypot(e.x + 0.5 - cam.x, e.y + 0.5 - cam.y); sfx('door', { vol: clamp(1.2 - d / 10, 0.25, 1) }); if (d < 6) say(`A door creaks: ${ename(e.enemy).toLowerCase()} comes through.`, '#ffb060'); const k = e.y * L.w + e.x; doorShown[k] = doorShown[k] || 0.001; break; } sfx('door'); const k = e.y * L.w + e.x; doorShown[k] = 0.001; if (G.tileAt(L, e.x, e.y) !== T.DOOR) sfx('unlock', { delay: 0.12 }); await wait(160); break; }
       case 'loot': {
         say(e.text, ACID);
         const t = e.text.toLowerCase();
@@ -827,7 +827,7 @@ export function startApp() {
     drawEnemyHud(L, inReach, chosen);
     drawFloats();
     drawEdgeMarks(L, inReach);
-    if (chosen) drawTargetPlate(chosen, inReach.has(chosen));
+    plateH = 0; if (!chosen) lastPlateH = 0; if (chosen) drawTargetPlate(chosen, inReach.has(chosen));
     drawMinimap(L);
     drawTicker();
     // banners
@@ -900,10 +900,26 @@ export function startApp() {
   /** Per enemy in view: hp bar with ticks, role badge, intent icon and damage, elite crown, x2 / half tag, target brackets. */
   function drawEnemyHud(L, inReach, chosen) {
     const wk = WEAPONS[SW ? SW.pend.weapon : run.weapon].kind;
-    for (const r of enemyRects.slice().sort((a, b) => b.ty - a.ty)) {
+    const shown = enemyRects.filter(r => r.e.awake || inReach.has(r.e) || r.e === chosen);
+    const crowded = shown.length >= 4, placed = [];
+    // nearest last, so it draws on top; full detail for the target, for threats and for what the strike kills
+    for (const r of shown.slice().sort((a, b) => b.ty - a.ty)) {
       const e = r.e, D = ENEMIES[e.type], reach = inReach.has(e);
-      if (!e.awake && !reach && e !== chosen) continue;
-      const bw = Math.round(clamp(r.wPx * 0.5, 14, 40)), bx = Math.round(r.cx - bw / 2), by = Math.round(clamp(r.y0 - 6, 12, VH - 20));
+      const full = !crowded || e === chosen || (e.intent && e.intent.threat) || (SW && SW.prev && SW.prev.kills && SW.prev.kills.includes(e.id));
+      let bw = Math.round(clamp(r.wPx * 0.5, 14, 40)), bx = Math.round(r.cx - bw / 2), by = Math.round(clamp(r.y0 - 6, r.cx < 190 && lastPlateH ? lastPlateH + 14 : 12, VH - 20));
+      if (!full) {   // reduced mark: a thin bar, a role pip and an intent pip
+        bw = Math.min(bw, 16); bx = Math.round(r.cx - bw / 2);
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = INK; ctx.fillRect(bx - 1, by - 1, bw + 2, 3);
+        ctx.fillStyle = BLOOD; ctx.fillRect(bx, by, Math.max(1, Math.round(bw * e.hp / e.maxHp)), 1);
+        if (D.role) { ctx.fillStyle = ROLE_COL(D.role); ctx.fillRect(bx + bw + 2, by - 1, 2, 2); }
+        if (e.intent && e.awake) { ctx.fillStyle = INTENT_COL[e.intent.kind] || DIM; ctx.fillRect(Math.round(r.cx) - 1, by - 4, 2, 2); }
+        if (e.elite) { ctx.fillStyle = GOLD; ctx.fillRect(bx - 3, by - 1, 2, 2); }
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      while (placed.some(q => Math.abs(q[0] - r.cx) < 22 && Math.abs(q[1] - by) < 16) && by > 14) by -= 9;
+      placed.push([r.cx, by]);
       ctx.globalAlpha = reach || e === chosen ? 1 : 0.55;
       ctx.fillStyle = INK; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
       ctx.fillStyle = '#3a0a10'; ctx.fillRect(bx, by, bw, 2);
@@ -1010,7 +1026,7 @@ export function startApp() {
     const D = ENEMIES[e.type], role = D.role, rc = ROLE_COL(role), wk = WEAPONS[SW ? SW.pend.weapon : run.weapon].kind;
     const it = e.awake ? INTENT_TEXT(e.intent) : ['ASLEEP', false];
     const tell = wrap(e.elite ? ELITES[e.elite].desc : D.tell || '', 176)[0];
-    const h = 38 + (tell ? 9 : 0), x = 4, y = 4, w = 182;
+    const h = 38 + (tell ? 9 : 0), x = 4, y = 4, w = 182; plateH = h + 4; lastPlateH = plateH;
     ctx.fillStyle = 'rgba(7,4,11,0.72)'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = rc; ctx.fillRect(x, y, 1, h);
     // line 1: name and role badge
@@ -1041,10 +1057,11 @@ export function startApp() {
     if (tell) text(ctx, tell, x + 4, y + 36, '#b8acd8', { style: 'outline' });
   }
 
+  let plateH = 0, lastPlateH = 0;
   function drawTicker() {
     if (!ticker) return;
     const age = (now - ticker.t) / 1000; if (age > 2.6) { ticker = null; return; }
-    const lines = wrap(ticker.text, 226).slice(0, 2), y = 50;
+    const lines = wrap(ticker.text, 226).slice(0, 2), y = plateH ? plateH + 8 : 50;
     ctx.globalAlpha = age > 2.2 ? (2.6 - age) / 0.4 : 1;
     const w = Math.max(...lines.map(l => textWidth(l))) + 8;
     ctx.fillStyle = 'rgba(7,4,11,0.6)'; ctx.fillRect(Math.round(VW / 2 - w / 2), y - 1, w, lines.length * 9 + 1);
@@ -1231,10 +1248,10 @@ export function startApp() {
     }
     if (shownGrid && !spinning && !hold) for (const h of rowHits) text(ctx, h.text, reelX(h.c) + CELL_W - 2, slotY + CELL_H + 2, h.col, { align: 'right', style: 'outline' });
     if (hold) drawHold(slotY);
-    if (SW) drawWindowCabinet(slotY, ledY);
     // LED row: credit, bet, win
     ctx.fillStyle = LED_BG; ctx.fillRect(X0 - 4, ledY, W5 + 8, 11);
     ctx.fillStyle = BRASS[1]; ctx.fillRect(X0 - 4, ledY + 11, W5 + 8, 1);
+    if (SW) drawWindowCabinet(slotY, ledY);
     if (!(SW && SW.reels && SW.mode !== 'gamble' && SW.mode !== 'flip')) {
       const credit = wallet.balance - hiddenWin - (winTarget - winShown);
       text(ctx, 'CR', X0 - 1, ledY + 2, '#8a3a2a', { shadow: null }); led(fmtK(Math.max(0, credit)), X0 + 11, ledY + 2);
@@ -1319,7 +1336,7 @@ export function startApp() {
         if (rr.killChance !== null) {
           const kc = Math.round(rr.killChance * 100), good = rr.reel === SW.best;
           ctx.fillStyle = 'rgba(7,4,11,0.82)'; ctx.fillRect(rx, slotY + CELL_H * 3 - 10, CELL_W, 10);
-          drawIcon(ctx, 'skull', rx + 5, slotY + CELL_H * 3 - 5, good ? '#ffffff' : kc ? '#e8dcb8' : '#5a5070');
+          if (kc < 100) drawIcon(ctx, 'skull', rx + 5, slotY + CELL_H * 3 - 5, good ? '#ffffff' : kc ? '#e8dcb8' : '#5a5070');
           text(ctx, kc + '%', rx + CELL_W - 2, slotY + CELL_H * 3 - 9, good ? GOLD : kc ? TEXT : '#5a5070', { align: 'right', style: 'outline' });
           if (good) { ctx.strokeStyle = (now / 200 | 0) % 2 ? GOLD : BRASS[4]; ctx.strokeRect(rx - 0.5, slotY - 0.5, CELL_W + 1, CELL_H * 3 + 1); }
         }

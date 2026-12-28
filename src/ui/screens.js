@@ -136,7 +136,7 @@ export function createScreens(D) {
   }
   function pageHow(H) {
     text(ctx, 'HOW TO PLAY', VW / 2, 108, TEXT, { align: 'center', style: 'display', scale: 2, preset: 'gold' });
-    const rows = [['sword', 'WALKING IS FREE', 'Turn, step, look: the dark moves when you do.'], ['fire', 'EVERY FIGHT IS A SPIN', 'The middle row strikes your target.'], ['crown', 'EVERY CHEST IS A SPIN', 'Keys, rounds and black magic inside.']];
+    const rows = [['sword', 'WALKING COSTS NO SPIN', 'But when you step, the dark moves too.'], ['fire', 'EVERY FIGHT IS A SPIN', 'The middle row strikes your target.'], ['crown', 'EVERY CHEST IS A SPIN', 'Keys, rounds and black magic inside.']];
     const gap = Math.min(52, (H - 240) / 3);
     rows.forEach(([s, t, sub], i) => {
       const y = 132 + i * gap;
