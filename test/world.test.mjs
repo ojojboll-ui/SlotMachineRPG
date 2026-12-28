@@ -304,3 +304,13 @@ test('gunfire does not carry through a locked door, and packs open plain ones', 
   }
   assert.ok(locked > 50); assert.ok(opened > 0, 'an enemy opened a door');
 });
+
+test('every solid prop, pickup and decoration the levels place has a sprite: nothing blocks unseen', async () => {
+  const { readFileSync } = await import('node:fs');
+  const art = readFileSync(new URL('../src/gfx/sprites.js', import.meta.url), 'utf8').split('export function buildSprites')[1], kinds = new Set();
+  for (const realm of REALMS) for (let s = 1; s <= 40; s++) {
+    const L = generate(realm, seededRng(s));
+    for (const o of [...(L.props || []), ...L.pickups, ...L.decos]) kinds.add({ brass: 'keyBrass', bone: 'keyBone' }[o.kind] || o.kind);
+  }
+  for (const k of kinds) assert.ok(new RegExp(`\\b${k}: \\{ img`).test(art), `sprite for ${k}`);
+});

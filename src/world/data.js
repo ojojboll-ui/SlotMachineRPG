@@ -106,24 +106,24 @@ export const ENEMIES = {
   hound:    { name: 'Fen Hound',       hp: 8,  atk: 3,  range: 1, speed: 2, sight: 9, look: 'hound', role: 'fast', pattern: 'lunge', weak: ['scatter', 'blade'], resist: ['heavy'],
               tell: 'Lunges from three tiles away.' },
   cultist:  { name: 'Hooded Cultist',  hp: 10, atk: 4,  range: 5, speed: 1, sight: 8, look: 'cultist', role: 'ranged', pattern: 'ranged', keep: 3, drops: 'bullets', weak: ['blade', 'scatter'], resist: ['shot'],
-              tell: 'Aims, then fires. Break its line of sight.' },
+              tell: 'Aims, then fires. Take cover.' },
   shade:    { name: 'Shade',           hp: 13, atk: 4,  range: 1, speed: 1, sight: 8, look: 'shade', role: 'phase', pattern: 'melee', unmoved: true, weak: ['magic'], resist: ['shot', 'heavy'],
-              tell: 'Drifts through doors. Shrugs off being pushed.' },
+              tell: 'Drifts through closed doors.' },
   servant:  { name: 'Hollow Servant',  hp: 16, atk: 4,  range: 1, speed: 1, sight: 6, look: 'servant', pattern: 'melee', guard: true, weak: ['shot'], resist: ['blade'],
               tell: 'Shields the cultists behind it.' },
   drowned:  { name: 'Drowned One',     hp: 18, atk: 4,  range: 1, speed: 1, sight: 7, look: 'drowned', pattern: 'melee', relentless: true, weak: ['heavy', 'magic'], resist: ['shot'],
-              tell: 'Relentless: follows and strikes at full force.' },
+              tell: 'Chases you at full strength.' },
   mass:     { name: 'Crawling Mass',   hp: 28, atk: 11, range: 1, speed: 1, sight: 6, look: 'mass', role: 'tank', pattern: 'brute', slow: true, unmoved: true, weak: ['heavy'], resist: ['blade', 'scatter'],
-              tell: 'Winds up a crushing smash. Step back.' },
+              tell: 'Winds up a smash. Step back.' },
   priest:   { name: 'Cult Priest',     hp: 13, atk: 3,  range: 5, speed: 1, sight: 8, look: 'priest', role: 'heal', pattern: 'ranged', keep: 3, heal: 8, drops: 'cartridges', weak: ['blade', 'scatter'], resist: ['magic'],
-              tell: 'Mends the most hurt ally, else shoots.' },
+              tell: 'Mends allies. Kill it first.' },
   // bosses guard the way out of each realm and call for help; phase 2 at half health
   stag:     { name: 'The Antlered Shepherd',  hp: 70,  atk: 8,  range: 1, speed: 1, sight: 7, look: 'stag', boss: true, role: 'summon', pattern: 'melee', summon: 'hound', every: 4, charge: 12, unmoved: true, weak: ['blade'], resist: ['magic'],
-              tell: 'Calls hounds. Wounded, it charges in a line: sidestep.' },
+              tell: 'Wounded, it charges: sidestep.' },
   widow:    { name: 'The Widow in the Paper', hp: 95,  atk: 8,  range: 4, speed: 1, sight: 7, look: 'widow', boss: true, role: 'summon', pattern: 'ranged', summon: 'shade', every: 4, shroud: true, weak: ['scatter', 'blade'], resist: ['shot'],
-              tell: 'Calls shades. Wounded, she hides in paper: only blade and scatter bite.' },
+              tell: 'In paper, only blade and shot.' },
   waiter:   { name: 'That Which Waits Below', hp: 130, atk: 10,  range: 2, speed: 0, sight: 7, look: 'waiter', boss: true, role: 'summon', pattern: 'sweep', summon: 'drowned', every: 3, grasp: true, unmoved: true, weak: ['heavy'], resist: ['blade'],
-              tell: 'Sweeps all within two tiles. Wounded, it drags you in: break its sight.' },
+              tell: 'Wounded, it grabs. Break sight.' },
 };
 // Older screens read dmg as [min, max]; the blow is fixed now.
 for (const E of Object.values(ENEMIES)) E.dmg = [E.atk, E.atk];
@@ -132,10 +132,10 @@ for (const E of Object.values(ENEMIES)) E.dmg = [E.atk, E.atk];
 export const ELITE = { hpMult: 1.5, forestZone: 1, forestChance: 50, drops: [['shells', 3], ['banish', 2], ['medkit', 1]] };
 export const ELITES = {
   frenzied: { name: 'Frenzied', desc: 'Faster, and lunges like a hound.' },
-  warded:   { name: 'Warded',   desc: 'The first hit each turn is halved.' },
-  vengeful: { name: 'Vengeful', desc: 'Bursts for 6 on every tile around it when it dies. Kill it from afar.', dmg: 6 },
-  shepherd: { name: 'Shepherd', desc: 'Mends every pack-mate in sight for 2 each turn.', heal: 2 },
-  herald:   { name: 'Herald',   desc: 'Calls a pack-mate every 4 turns (2 at most).', every: 4, max: 2 },
+  warded:   { name: 'Warded',   desc: 'Halves the first hit each turn.' },
+  vengeful: { name: 'Vengeful', desc: 'Bursts for 6. Kill it from afar.', dmg: 6 },
+  shepherd: { name: 'Shepherd', desc: 'Mends its pack 2 each turn.', heal: 2 },
+  herald:   { name: 'Herald',   desc: 'Calls help every 4 turns.', every: 4, max: 2 },
 };
 export const ELITE_ORDER = ['frenzied', 'warded', 'vengeful', 'shepherd', 'herald'];
 

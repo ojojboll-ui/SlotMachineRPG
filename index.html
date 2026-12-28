@@ -748,7 +748,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       drops: "bullets",
       weak: ["blade", "scatter"],
       resist: ["shot"],
-      tell: "Aims, then fires. Break its line of sight."
+      tell: "Aims, then fires. Take cover."
     },
     shade: {
       name: "Shade",
@@ -763,7 +763,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       unmoved: true,
       weak: ["magic"],
       resist: ["shot", "heavy"],
-      tell: "Drifts through doors. Shrugs off being pushed."
+      tell: "Drifts through closed doors."
     },
     servant: {
       name: "Hollow Servant",
@@ -791,7 +791,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       relentless: true,
       weak: ["heavy", "magic"],
       resist: ["shot"],
-      tell: "Relentless: follows and strikes at full force."
+      tell: "Chases you at full strength."
     },
     mass: {
       name: "Crawling Mass",
@@ -807,7 +807,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       unmoved: true,
       weak: ["heavy"],
       resist: ["blade", "scatter"],
-      tell: "Winds up a crushing smash. Step back."
+      tell: "Winds up a smash. Step back."
     },
     priest: {
       name: "Cult Priest",
@@ -824,7 +824,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       drops: "cartridges",
       weak: ["blade", "scatter"],
       resist: ["magic"],
-      tell: "Mends the most hurt ally, else shoots."
+      tell: "Mends allies. Kill it first."
     },
     // bosses guard the way out of each realm and call for help; phase 2 at half health
     stag: {
@@ -844,7 +844,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       unmoved: true,
       weak: ["blade"],
       resist: ["magic"],
-      tell: "Calls hounds. Wounded, it charges in a line: sidestep."
+      tell: "Wounded, it charges: sidestep."
     },
     widow: {
       name: "The Widow in the Paper",
@@ -862,7 +862,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       shroud: true,
       weak: ["scatter", "blade"],
       resist: ["shot"],
-      tell: "Calls shades. Wounded, she hides in paper: only blade and scatter bite."
+      tell: "In paper, only blade and shot."
     },
     waiter: {
       name: "That Which Waits Below",
@@ -881,17 +881,17 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       unmoved: true,
       weak: ["heavy"],
       resist: ["blade"],
-      tell: "Sweeps all within two tiles. Wounded, it drags you in: break its sight."
+      tell: "Wounded, it grabs. Break sight."
     }
   };
   for (const E of Object.values(ENEMIES)) E.dmg = [E.atk, E.atk];
   var ELITE = { hpMult: 1.5, forestZone: 1, forestChance: 50, drops: [["shells", 3], ["banish", 2], ["medkit", 1]] };
   var ELITES = {
     frenzied: { name: "Frenzied", desc: "Faster, and lunges like a hound." },
-    warded: { name: "Warded", desc: "The first hit each turn is halved." },
-    vengeful: { name: "Vengeful", desc: "Bursts for 6 on every tile around it when it dies. Kill it from afar.", dmg: 6 },
-    shepherd: { name: "Shepherd", desc: "Mends every pack-mate in sight for 2 each turn.", heal: 2 },
-    herald: { name: "Herald", desc: "Calls a pack-mate every 4 turns (2 at most).", every: 4, max: 2 }
+    warded: { name: "Warded", desc: "Halves the first hit each turn." },
+    vengeful: { name: "Vengeful", desc: "Bursts for 6. Kill it from afar.", dmg: 6 },
+    shepherd: { name: "Shepherd", desc: "Mends its pack 2 each turn.", heal: 2 },
+    herald: { name: "Herald", desc: "Calls help every 4 turns.", every: 4, max: 2 }
   };
   var ELITE_ORDER = ["frenzied", "warded", "vengeful", "shepherd", "herald"];
   var ROLE_TAGS = { ranged: "RANGED", fast: "FAST", heal: "HEALER", tank: "BRUTE", phase: "PHASES", summon: "SUMMONER" };
@@ -4052,7 +4052,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   }
 
   // src/gfx/raycast.js
-  var FOV_PLANE = 0.66;
+  var FOV_PLANE = 0.6;
   var LQ = 8;
   var LMAX = 1.2;
   var INVQ = 1 / LQ;
@@ -4500,6 +4500,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   var H2 = (a) => a.map((c) => hex(c));
   var MATS = {
     skin: { ramp: H2(["#141a16", "#26332a", "#3e5240", "#5e7a58", "#8aa278", "#bccb98"]) },
+    hand: { ramp: H2(["#2a1210", "#5a2c20", "#96583a", "#cc8c62", "#f0c096", "#ffe4c4"]) },
     bone: { ramp: H2(["#2a2018", "#5a4c38", "#9a8a68", "#cfc29c", "#f2ead0"]), spec: 1 },
     fur: { ramp: H2(["#0c0a12", "#1c1626", "#2e2440", "#463860", "#66548a", "#8a78b0"]) },
     robe: { ramp: H2(["#0e0814", "#1e1030", "#34204e", "#4e3272", "#6e4a96", "#9070bc"]) },
@@ -5490,6 +5491,196 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       c.fillRect(4, 36, 48, 2);
     }, { round: 2 });
   }
+  function standingStone2() {
+    return bake(44, 96, (c, m) => {
+      poly(c, [6, 96, 9, 30, 14, 10, 24, 2, 33, 8, 37, 34, 40, 96], m("stone", 120));
+      stroke(c, [15, 20, 13, 60], m("stone", 122, -0.25), 1);
+      stroke(c, [32, 40, 34, 80], m("stone", 122, -0.25), 1);
+      c.lineWidth = 2;
+      c.strokeStyle = m.e("#5ae0c8");
+      c.beginPath();
+      c.arc(23, 28, 7, 0.5, 5.6);
+      c.stroke();
+      stroke(c, [23, 42, 23, 56, 17, 50], m.e("#5ae0c8"), 2);
+      stroke(c, [18, 64, 28, 64], m.e("#3aa898"), 2);
+      stroke(c, [23, 64, 23, 74], m.e("#3aa898"), 2);
+      for (let i = 0; i < 7; i++) poly(c, [2 + i * 6, 96, 5 + i * 6, 84 + i % 3 * 3, 8 + i * 6, 96], m("moss", 150));
+      ell(c, 12, 34, 4, 7, m("moss", 140));
+      ell(c, 33, 60, 4, 6, m("moss", 140));
+    });
+  }
+  function hangingTree() {
+    return bake(88, 112, (c, m) => {
+      poly(c, [36, 112, 40, 70, 34, 44, 40, 30, 50, 34, 52, 70, 60, 112], m("wood", 120, -0.12));
+      const br = (pts, w) => stroke(c, pts, m("wood", 115, -0.12), w);
+      br([42, 44, 24, 28, 8, 26], 6);
+      br([24, 28, 18, 10], 3);
+      br([10, 26, 2, 16], 2);
+      br([48, 40, 66, 22, 84, 20], 6);
+      br([66, 22, 70, 4], 3);
+      br([44, 34, 46, 6], 5);
+      br([46, 14, 36, 2], 2);
+      br([76, 20, 86, 8], 2);
+      ell(c, 45, 56, 4, 6, m("void", 130));
+      poly(c, [28, 112, 38, 100, 58, 100, 70, 112], m("wood", 118, -0.15));
+      stroke(c, [74, 22, 74, 52], m("bone", 140), 2);
+      c.lineWidth = 2.5;
+      c.strokeStyle = m("bone", 142);
+      c.beginPath();
+      c.ellipse(74, 60, 5, 8, 0, 0, 7);
+      c.stroke();
+    }, { round: 4 });
+  }
+  function piano() {
+    return bake(88, 60, (c, m) => {
+      c.fillStyle = m("wood", 100, -0.2);
+      c.fillRect(10, 34, 6, 26);
+      c.fillRect(72, 34, 6, 26);
+      c.fillRect(42, 40, 5, 20);
+      poly(c, [8, 22, 18, 0, 84, 4, 80, 24], m("cloth", 105));
+      poly(c, [2, 22, 86, 22, 84, 38, 4, 38], m("cloth", 130, 0.1));
+      c.fillStyle = m("gold", 132);
+      c.fillRect(4, 22, 80, 1);
+      c.fillStyle = m("wax", 150, 0.2);
+      c.fillRect(8, 30, 72, 6);
+      for (let i = 0; i < 17; i++) if (i % 7 !== 2 && i % 7 !== 6) {
+        c.fillStyle = m("void", 155);
+        c.fillRect(11 + i * 4, 30, 2, 3);
+      }
+      c.fillStyle = m("paper", 150, 0.2);
+      c.fillRect(34, 11, 18, 11);
+      for (const y of [13, 16, 19]) {
+        c.fillStyle = m("void", 152);
+        c.fillRect(36, y, 14, 1);
+      }
+      c.fillStyle = m("wax", 150);
+      c.fillRect(14, 14, 3, 8);
+      ell(c, 15.5, 11, 1.8, 3, m.f("#ffc060"));
+    }, { round: 3 });
+  }
+  function sofa() {
+    return bake(80, 48, (c, m) => {
+      c.fillStyle = m("wood", 100);
+      c.fillRect(8, 40, 5, 8);
+      c.fillRect(67, 40, 5, 8);
+      poly(c, [6, 32, 8, 8, 24, 3, 40, 6, 56, 3, 72, 8, 74, 32], m("velvet", 110));
+      stroke(c, [8, 8, 24, 3, 40, 6, 56, 3, 72, 8], m("gold", 114), 2);
+      for (const [x, y] of [[20, 14], [32, 20], [44, 14], [56, 20], [26, 26], [50, 26]]) ell(c, x, y, 1.4, 1.4, m("gold", 118));
+      c.fillStyle = m("velvet", 135, 0.1);
+      c.fillRect(10, 27, 29, 10);
+      c.fillRect(41, 27, 29, 10);
+      c.fillStyle = m("velvet", 130, -0.1);
+      c.fillRect(6, 36, 68, 6);
+      ell(c, 7, 27, 7, 7, m("velvet", 150, 0.05));
+      ell(c, 73, 27, 7, 7, m("velvet", 150, 0.05));
+      c.fillStyle = m("velvet", 148);
+      c.fillRect(2, 28, 9, 14);
+      c.fillRect(69, 28, 9, 14);
+    });
+  }
+  function grandClock() {
+    return bake(40, 104, (c, m) => {
+      c.fillStyle = m("wood", 100);
+      c.fillRect(8, 34, 24, 58);
+      c.fillStyle = m("wood", 110, 0.1);
+      c.fillRect(4, 90, 32, 14);
+      c.fillRect(5, 12, 30, 24);
+      poly(c, [3, 13, 20, 1, 37, 13], m("wood", 115, 0.1));
+      ell(c, 20, 3, 2.5, 2.5, m("gold", 120));
+      ell(c, 20, 24, 10, 10, m("gold", 125));
+      ell(c, 20, 24, 8, 8, m.e("#ffe8b0"));
+      stroke(c, [20, 24, 20, 18], m("void", 140), 1.5);
+      stroke(c, [20, 24, 24, 27], m("void", 140), 1.5);
+      for (const [x, y] of [[20, 17], [27, 24], [20, 31], [13, 24]]) {
+        c.fillStyle = m("void", 140);
+        c.fillRect(x - 0.5, y - 0.5, 1, 1);
+      }
+      c.fillStyle = m("void", 115);
+      c.fillRect(12, 40, 16, 46);
+      stroke(c, [20, 40, 22, 70], m("gold", 125), 1.5);
+      ell(c, 22, 73, 5, 5, m("gold", 130, 0.1));
+    }, { round: 3 });
+  }
+  function organ() {
+    return bake(96, 112, (c, m) => {
+      c.fillStyle = m("wood", 90, -0.1);
+      c.fillRect(4, 40, 88, 72);
+      poly(c, [0, 42, 48, 30, 96, 42, 96, 48, 0, 48], m("wood", 95, 0.1));
+      for (let i = 0; i < 11; i++) {
+        const h = 34 + Math.abs(i - 5) * -4 + 22, x = 7 + i * 7.5;
+        c.fillStyle = m("gold", 110 + i % 2 * 4);
+        c.fillRect(x, 60 - h, 6, h);
+        poly(c, [x, 60 - h, x + 3, 56 - h, x + 6, 60 - h], m("gold", 112, 0.2));
+        c.fillStyle = m("void", 130);
+        c.fillRect(x + 1.5, 50, 3, 5);
+      }
+      c.fillStyle = m("wood", 130);
+      c.fillRect(14, 66, 68, 8);
+      c.fillRect(10, 78, 76, 8);
+      c.fillStyle = m("wax", 145, 0.2);
+      c.fillRect(18, 72, 60, 4);
+      c.fillRect(16, 84, 64, 4);
+      for (let i = 0; i < 14; i++) if (i % 7 !== 2 && i % 7 !== 6) {
+        c.fillStyle = m("void", 150);
+        c.fillRect(20 + i * 4, 72, 2, 2);
+        c.fillRect(20 + i * 4, 84, 2, 2);
+      }
+      for (const x of [8, 86]) {
+        c.fillStyle = m("wax", 150);
+        c.fillRect(x, 60, 3, 8);
+        ell(c, x + 1.5, 57, 1.8, 3, m.f("#ffb040"));
+      }
+      c.fillStyle = m("wood", 125, -0.2);
+      c.fillRect(26, 94, 44, 14);
+    }, { round: 3 });
+  }
+  function idol() {
+    return bake(64, 88, (c, m) => {
+      poly(c, [8, 88, 12, 68, 52, 68, 56, 88], m("stone", 100));
+      c.fillStyle = m("stone", 105, 0.15);
+      c.fillRect(8, 65, 48, 5);
+      ell(c, 32, 50, 19, 17, m("drowned", 120));
+      ell(c, 15, 60, 8, 6, m("drowned", 135));
+      ell(c, 49, 60, 8, 6, m("drowned", 135));
+      ell(c, 32, 22, 15, 17, m("drowned", 140, 0.05));
+      poly(c, [18, 14, 6, 2, 24, 8], m("drowned", 130));
+      poly(c, [46, 14, 58, 2, 40, 8], m("drowned", 130));
+      for (let i = 0; i < 6; i++) curve(c, [22 + i * 4, 32, 18 + i * 5, 44, 20 + i * 5 + i % 2 * 3, 54], m("drowned", 155 + i % 2 * 5, 0.08), 3);
+      ell(c, 25, 21, 4, 3, m.e("#e8f080"));
+      ell(c, 39, 21, 4, 3, m.e("#e8f080"));
+      c.fillStyle = m("void", 170);
+      c.fillRect(24.5, 19, 1.5, 5);
+      c.fillRect(38.5, 19, 1.5, 5);
+      ell(c, 32, 10, 2.5, 2.5, m.e("#ff3a2a"));
+    });
+  }
+  function boneThrone() {
+    return bake(68, 100, (c, m) => {
+      poly(c, [12, 74, 14, 18, 34, 6, 54, 18, 56, 74], m("void", 100));
+      for (let i = 0; i < 5; i++) stroke(c, [16 + i * 9, 72, 12 + i * 11, 14 - (2 - Math.abs(i - 2)) * 5], m("bone", 110 + i % 2 * 5), 4);
+      for (let i = 0; i < 4; i++) curve(c, [16, 34 + i * 9, 34, 28 + i * 9, 52, 34 + i * 9], m("bone", 120, -0.05), 2.5);
+      c.fillStyle = m("velvet", 130);
+      c.fillRect(12, 66, 44, 8);
+      c.fillStyle = m("bone", 125);
+      c.fillRect(8, 74, 52, 5);
+      for (const x of [8, 60]) {
+        stroke(c, [x, 56, x, 98], m("bone", 140), 5);
+        ell(c, x, 54, 6, 6, m("bone", 150, 0.1));
+        ell(c, x - 2, 54, 1.4, 1.6, m("void", 160));
+        ell(c, x + 2, 54, 1.4, 1.6, m("void", 160));
+      }
+      ell(c, 34, 14, 9, 9, m("bone", 150, 0.1));
+      c.fillStyle = m("bone", 150);
+      c.fillRect(29, 20, 10, 6);
+      ell(c, 30.5, 14, 2.2, 2.6, m.e("#ff3a2a"));
+      ell(c, 37.5, 14, 2.2, 2.6, m.e("#ff3a2a"));
+      for (let i = 0; i < 4; i++) ell(c, 18 + i * 11, 88, 5.5, 5, m("bone", 130 + i * 3, -0.05));
+      for (let i = 0; i < 4; i++) {
+        ell(c, 16.5 + i * 11, 88, 1.2, 1.4, m("void", 150));
+        ell(c, 20 + i * 11, 88, 1.2, 1.4, m("void", 150));
+      }
+    }, { round: 3 });
+  }
   var tuft = () => bake(24, 16, (c, m) => {
     for (let i = 0; i < 7; i++) poly(c, [3 + i * 3, 16, 4 + i * 3 + (i % 3 - 1) * 2, 3 + i % 3 * 3, 6 + i * 3, 16], m("moss", 120 + i));
   });
@@ -5601,6 +5792,15 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       tombstone: { img: tombstone(), h: 0.6, prop: 1 },
       barrel: { img: barrel(), h: 0.5, prop: 1 },
       cage: { img: cage(), h: 0.95, prop: 1 },
+      headstone: { img: tombstone(), h: 0.6, prop: 1 },
+      standing_stone: { img: standingStone2(), h: 1.1, prop: 1, light: [0.15, 0.5, 0.45], lightR: 2.5 },
+      hanging_tree: { img: hangingTree(), h: 1.4, prop: 1 },
+      piano: { img: piano(), h: 0.62, prop: 1 },
+      sofa: { img: sofa(), h: 0.46, prop: 1 },
+      grand_clock: { img: grandClock(), h: 1, prop: 1 },
+      organ: { img: organ(), h: 1.1, prop: 1, light: [0.9, 0.5, 0.2], lightR: 3 },
+      idol: { img: idol(), h: 0.8, prop: 1 },
+      bone_throne: { img: boneThrone(), h: 0.95, prop: 1 },
       // cosmetic set dressing (realm.js scatters it with an art RNG)
       tuft: { img: tuft(), h: 0.14 },
       shrooms: { img: shrooms(), h: 0.14 },
@@ -5922,6 +6122,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 
   // src/gfx/hooks.js
   var ICHOR = { drowned: "ichorGreen", mass: "gore", waiter: "ichorGreen", shade: "ichorViolet", widow: "ichorViolet" };
+  var farScale = (h, d) => Math.max(h, Math.min(1.1, h * (1 + 0.3 * Math.max(0, Math.min(1, (d - 2) / 3)))));
   function sceneSprites(L, SPR, A2, ENEMIES2, cam, now2, targetId, dressing) {
     const out = dressing ? dressing.slice() : [];
     for (const d of L.decos) {
@@ -5954,7 +6155,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
         x: a.x + (cam.x - a.x) / toward * lunge,
         y: a.y + (cam.y - a.y) / toward * lunge,
         img,
-        h: s.h,
+        h: farScale(s.h, toward),
         lift: e.dead ? 0 : Math.sin(now2 / 420 + e.id) * 0.01,
         flash: a.hurt > 0.82 ? 1 : 0,
         // one white frame on the hit
@@ -6175,71 +6376,112 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   }
 
   // src/gfx/weapons.js
-  function fist(c, m, x, y, w, z = 200) {
-    const h = w * 0.62;
-    poly(c, [x + w * 0.55, y + h * 0.7, x + w + 8, y + h + 6, x + w + 2, y + h + 22, x + w * 0.2, y + h + 22, x + w * 0.3, y + h * 0.8], m("cloth", z - 30, 0.05));
-    ell(c, x + w * 0.5, y + h * 0.55, w * 0.5, h * 0.55, m("leather", z, -0.05));
-    for (let i = 0; i < 4; i++) ell(c, x + w * (0.16 + i * 0.22), y + h * 0.2, w * 0.12, h * 0.17, m("leather", z + 3, 0.06));
-    for (let i = 0; i < 3; i++) stroke(c, [x + w * 0.1, y + h * (0.48 + i * 0.16), x + w * 0.62, y + h * (0.44 + i * 0.16)], m("leather", z + 1, -0.32), 1);
-    stroke(c, [x + w * 0.66, y + h * 0.3, x + w * 0.8, y + h * 0.85], m("leather", z + 2, -0.3), 1);
+  function forearm(c, m, x, y, tx, ty, w) {
+    const l = Math.hypot(tx - x, ty - y), dx = (tx - x) / l, dy = (ty - y) / l, nx = -dy, ny = dx;
+    const at = (d, s) => [x + dx * d + nx * s, y + dy * d + ny * s], band = (d0, d1, s0, s1, col) => poly(c, [...at(d0, -s0), ...at(d0, s0), ...at(d1, s1), ...at(d1, -s1)], col);
+    band(-3, 9, w * 0.85, w * 0.95, m("hand", 176, -0.08));
+    band(12, l + 20, w * 1.45, w * 2.1, m("cloth", 150, 0.18));
+    band(12, 17, w * 1.5, w * 1.55, m("cloth", 156, 0.34));
+    band(6, 13, w * 1.15, w * 1.2, m("porcelain", 162, 0.1));
+    const [bx, by] = at(23, w * 0.9);
+    ell(c, bx, by, 2, 2, m("gold", 170));
+  }
+  function gripHand(c, m, x, y, trigger) {
+    poly(c, [x - 3, y - 12, x + 9, y - 14, x + 17, y - 5, x + 18, y + 9, x + 12, y + 20, x, y + 20, x - 5, y + 8], m("hand", 190));
+    stroke(c, [x + 8, y - 6, x + 11, y + 10], m("hand", 191, -0.16), 1);
+    stroke(c, [x + 3, y - 5, x + 5, y + 12], m("hand", 191, -0.12), 1);
+    for (let i = 0; i < 3; i++) {
+      ell(c, x - 7, y + i * 7 - 1, 6.5, 3.7, m("hand", 204 - i * 3, 0.04 - i * 0.03));
+      ell(c, x - 11.5, y + i * 7 - 1.5, 1.8, 1.8, m("hand", 210, 0.24));
+    }
+    if (trigger) stroke(c, [x + 5, y - 11, x - 4, y - 12, x - 9, y - 10], m("hand", 208, 0.02), 6);
+    stroke(c, [x + 11, y - 6, x + 8, y - 16, x + 3, y - 21], m("hand", 214, 0.06), 7.5);
+    ell(c, x + 2, y - 22, 2.4, 2, m("hand", 218, 0.26));
   }
   function revolver2(f) {
-    const hm = f === 3 ? -5 : 0;
-    return bake(96, 100, (c, m) => {
-      poly(c, [52, 80, 96, 64, 96, 100, 44, 100], m("cloth", 110, 0.05));
-      poly(c, [44, 4, 52, 4, 56, 40, 40, 40], m("iron", 140));
-      stroke(c, [46, 6, 44, 38], m("iron", 145, 0.3), 1);
-      poly(c, [45, 0, 51, 0, 51, 4, 45, 4], m("iron", 150, 0.15));
-      ell(c, 48, 3, 2, 1.2, m("void", 152));
-      poly(c, [38, 36, 58, 36, 60, 46, 36, 46], m("iron", 150, 0.05));
-      ell(c, 48, 52, 21, 11, m("iron", 155));
-      for (let i = -3; i <= 3; i++) stroke(c, [48 + i * 5.5, 44 + Math.abs(i), 48 + i * 5.5, 60 - Math.abs(i)], m("iron", 156, -0.3), 1);
-      poly(c, [44, 40 + hm, 52, 40 + hm, 54, 30 + hm, 50, 26 + hm, 46, 28 + hm], m("iron", 170, -0.05));
-      poly(c, [34, 56, 62, 56, 60, 68, 36, 68], m("iron", 160, -0.1));
-      ell(c, 48, 66, 6, 4, m("gold", 165));
-      poly(c, [38, 66, 58, 66, 60, 78, 36, 78], m("wood", 170));
-      fist(c, m, 24, 70, 48, 200);
-      poly(c, [56, 58, 66, 54, 70, 62, 60, 68], m("leather", 215, 0.1));
+    const hm = f === 3 ? 6 : 0, turn2 = f === 2 ? 7 : 0;
+    return bake(112, 118, (c, m) => {
+      forearm(c, m, 58, 94, 84, 124, 10);
+      poly(c, [41, 6, 51, 6, 54, 44, 38, 44], m("iron", 140));
+      stroke(c, [44, 8, 42, 42], m("iron", 145, 0.35), 1.5);
+      stroke(c, [50, 10, 52, 42], m("iron", 145, -0.3), 1);
+      poly(c, [40, 12, 38, 40, 42, 40, 43, 12], m("iron", 142, -0.12));
+      ell(c, 46, 6, 5, 2.6, m("iron", 148, 0.2));
+      ell(c, 46, 6, 2.6, 1.5, m("void", 152));
+      poly(c, [44.5, 0, 47.5, 0, 48, 6, 44, 6], m("gold", 154));
+      ell(c, 46, 52, 17, 13, m("iron", 156));
+      for (let i = -2; i <= 2; i++) {
+        const px = 46 + Math.sin(i * 0.55 + turn2 * 0.03) * 15;
+        stroke(c, [px, 42 + Math.abs(i) * 2, px, 62 - Math.abs(i) * 2], m("iron", 158, -0.38), 2.4);
+      }
+      stroke(c, [34, 47, 58, 47], m("iron", 160, 0.3), 1);
+      poly(c, [36, 62, 56, 62, 58, 74, 52, 80, 40, 80, 34, 74], m("iron", 164, 0.05));
+      ell(c, 46, 69, 3, 3, m("gold", 168));
+      poly(c, [40, 38, 52, 38, 53, 43, 39, 43], m("iron", 162, 0.12));
+      c.fillStyle = m("void", 166);
+      c.fillRect(44.5, 37, 3, 4);
+      poly(c, [43, 62 + hm, 43, 53 + hm, 40, 49 + hm, 52, 49 + hm, 49, 53 + hm, 49, 62 + hm], m("iron", 172, 0.22));
+      poly(c, [39, 78, 54, 78, 60, 106, 42, 108], m("wood", 172, 0.1));
+      stroke(c, [44, 82, 48, 102], m("wood", 174, 0.3), 1);
+      gripHand(c, m, 53, 88, true);
     }, { round: 4, rim: 1 });
   }
   function longArm(c, m, brk, twin, bolt) {
-    poly(c, [128, 64, 128, 112, 78, 112, 96, 82], m("cloth", 108, 0.05));
-    poly(c, [22, 112, 34, 84, 58, 80, 56, 112], m("cloth", 106, 0.05));
-    const bx = 8, by = 8 + brk;
-    poly(c, [bx, by + 4, bx + 6, by - 1, 82, 58, 74, 68], m("iron", 140));
+    forearm(c, m, 104, 88, 132, 116, 9);
+    forearm(c, m, 46, 70, 40, 122, 9);
+    const bx = 8, by = 8 + brk, hw = twin ? 0 : 1;
+    poly(c, [bx - 1, by + 5, bx + 6, by - 1, 84, 56, 74, 68], m("iron", 140));
     if (twin) {
-      poly(c, [bx + 6, by - 1, bx + 13, by - 3, 88, 52, 82, 58], m("iron", 142, 0.1));
-      stroke(c, [bx + 7, by - 1, 84, 56], m("iron", 146, -0.4), 1);
+      poly(c, [bx + 6, by - 1, bx + 13, by - 5, 92, 50, 84, 57], m("iron", 142, 0.12));
+      stroke(c, [bx + 7, by, 84, 56], m("void", 146), 1.6);
     }
-    stroke(c, [bx + 3, by + 1, 76, 60], m("iron", 145, 0.35), 1);
-    ell(c, bx + 3, by + 2, 3, 2.5, m("void", 150));
-    if (twin) ell(c, bx + 10, by - 1, 3, 2.5, m("void", 150));
-    poly(c, [26, 26 + brk * 0.6, 62, 46 + brk * 0.3, 56, 60, 22, 40 + brk * 0.6], m("wood", 160));
-    for (let i = 0; i < 3; i++) stroke(c, [30 + i * 9, 32 + i * 5, 26 + i * 9, 42 + i * 5], m("wood", 162, -0.25), 1);
-    fist(c, m, 22, 40, 34, 190);
-    poly(c, [72, 52, 96, 62, 96, 78, 74, 72], m("iron", 165, 0.05));
-    ell(c, 84, 66, 3, 3, m("gold", 170));
+    stroke(c, [bx + 3 + hw, by + 1, 77, 60], m("iron", 147, 0.4), 1.5);
+    if (twin) stroke(c, [bx + 10, by - 2, 87, 53], m("iron", 147, 0.4), 1);
+    ell(c, bx + 2.5, by + 2, 4, 3.4, m("iron", 150, 0.25));
+    ell(c, bx + 2.5, by + 2, 2.4, 2, m("void", 152));
+    if (twin) {
+      ell(c, bx + 10, by - 2.5, 4, 3.4, m("iron", 150, 0.25));
+      ell(c, bx + 10, by - 2.5, 2.4, 2, m("void", 152));
+    } else poly(c, [bx + 6, by - 5, bx + 9, by - 4, bx + 10, by + 3, bx + 6, by + 1], m("gold", 152));
+    const k = brk * 0.4;
+    poly(c, [28, 30 + k, 36, 25 + k, 72, 50 + k * 0.5, 66, 64 + k * 0.5, 32, 42 + k], m("wood", 158, 0.08));
+    stroke(c, [34, 32 + k, 66, 55 + k * 0.5], m("wood", 160, 0.32), 1);
+    for (const x of [30, 62]) stroke(c, [x + 5, x * 0.7 + 4 + k, x - 1, x * 0.7 + 18 + k], m("gold", 162), 2);
+    ell(c, 46, 60 + k, 13, 11, m("hand", 170, -0.1));
+    for (let i = 0; i < 4; i++) {
+      const x = 35 + i * 7, y = 40 + i * 4.8 + k;
+      stroke(c, [x + 3, y + 14, x, y + 5, x + 3, y], m("hand", 196 + i, 0.05), 5.6);
+      ell(c, x + 3.6, y - 0.5, 1.7, 1.5, m("hand", 204, 0.26));
+    }
+    poly(c, [74, 50, 84, 48, 104, 62, 102, 78, 88, 78, 74, 68], m("iron", 166, 0.08));
+    stroke(c, [78, 54, 98, 66], m("iron", 168, 0.35), 1.4);
+    stroke(c, [82, 68, 86, 70, 92, 70], m("gold", 169), 1.2);
+    ell(c, 86, 62, 2, 2, m("gold", 170));
+    if (twin) {
+      stroke(c, [88, 54 - k, 93, 48 - k], m("iron", 172, 0.2), 3.4);
+      stroke(c, [94, 58 - k, 99, 52 - k], m("iron", 173, 0.2), 3.4);
+    }
     if (bolt !== void 0) {
-      stroke(c, [90 + bolt, 60 - bolt * 0.3, 104 + bolt, 54 - bolt * 0.3], m("iron", 172, 0.1), 3);
-      ell(c, 105 + bolt, 54 - bolt * 0.3, 3.5, 3.5, m("gold", 174));
+      stroke(c, [92 + bolt, 58 + bolt * 0.6, 106 + bolt, 48 + bolt * 0.6], m("iron", 172, 0.2), 3.4);
+      ell(c, 107 + bolt, 47 + bolt * 0.6, 4, 4, m("iron", 176, 0.3));
     }
-    poly(c, [88, 72, 108, 66, 128, 88, 128, 112, 104, 112], m("wood", 150));
-    for (let i = 0; i < 3; i++) stroke(c, [100 + i * 8, 74, 116 + i * 5, 108], m("wood", 152, -0.22), 1);
-    fist(c, m, 86, 70, 34, 205);
+    poly(c, [96, 64, 106, 66, 128, 90, 128, 114, 112, 108, 94, 78], m("wood", 160, 0.05));
+    stroke(c, [102, 68, 126, 94], m("wood", 162, 0.3), 1);
+    gripHand(c, m, 100, 84, true);
   }
   function coachGun(f) {
     const brk = f === 2 ? 12 : f === 3 ? 4 : 0;
-    return bake(128, 112, (c, m) => longArm(c, m, brk, true), { round: 4, rim: 1 });
+    return bake(136, 118, (c, m) => longArm(c, m, brk, true), { round: 4, rim: 1 });
   }
   function rifle(f) {
     const bolt = f === 2 ? 10 : f === 3 ? 4 : 0;
-    return bake(128, 112, (c, m) => longArm(c, m, 0, false, bolt), { round: 4, rim: 1 });
+    return bake(136, 118, (c, m) => longArm(c, m, 0, false, bolt), { round: 4, rim: 1 });
   }
   function sabre2(f) {
     const P = [[70, 92, 30, 4], [96, 70, 110, 0], [60, 100, 0, 80], [44, 104, 0, 112]][f];
     const [hx, hy, tx, ty] = P;
     return bake(128, 120, (c, m) => {
-      poly(c, [hx + 6, hy + 8, 128, hy - 10, 128, 120, hx - 4, 120], m("cloth", 110, 0.05));
+      forearm(c, m, hx + 8, hy + 12, Math.min(134, hx + 36), 134, 9);
       if (f !== 2) {
         const dx = tx - hx, dy = ty - hy, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l, mx = hx + dx * 0.55 + nx * 6, my = hy + dy * 0.55 + ny * 6;
         c.beginPath();
@@ -6260,10 +6502,19 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
         c.stroke();
         poly(c, [hx - nx * 10, hy - ny * 10, hx + nx * 10, hy + ny * 10, hx + nx * 9 + dx * 0.06, hy + ny * 9 + dy * 0.06, hx - nx * 9 + dx * 0.06, hy - ny * 9 + dy * 0.06], m("gold", 175));
       }
-      ell(c, hx + 6, hy + 4, 15, 9, m("gold", 180), 0.5);
-      ell(c, hx + 6, hy + 4, 10, 5, m("void", 182), 0.5);
-      poly(c, [hx - 8, hy - 2, hx + 10, hy - 6, hx + 16, hy + 10, hx + 4, hy + 18, hx - 10, hy + 12], m("leather", 200));
-      for (let i = 0; i < 3; i++) stroke(c, [hx - 6, hy + 2 + i * 4, hx + 10, hy + i * 4], m("leather", 205, -0.3), 1);
+      stroke(c, [hx + 1, hy + 16, hx - 2, hy - 2], m("wood", 176), 6);
+      ell(c, hx + 5, hy + 6, 11, 11, m("hand", 190));
+      for (let i = 0; i < 4; i++) {
+        ell(c, hx - 4 + i * 0.8, hy - 1 + i * 5, 6.5, 3.2, m("hand", 206 - i * 2, 0.05 - i * 0.03));
+      }
+      stroke(c, [hx + 12, hy + 2, hx + 7, hy - 6, hx + 1, hy - 7], m("hand", 212, 0.08), 6);
+      c.beginPath();
+      c.moveTo(hx - 7, hy - 8);
+      c.quadraticCurveTo(hx - 18, hy + 8, hx - 1, hy + 21);
+      c.strokeStyle = m("gold", 220, 0.1);
+      c.lineWidth = 3;
+      c.stroke();
+      ell(c, hx, hy + 21, 3.4, 3, m("gold", 222, 0.2));
     }, { round: 4, rim: 1 });
   }
   function muzzle(v) {
@@ -6288,13 +6539,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       }
     }, { outline: false, rim: 0 });
   }
-  var ANCHOR = { revolver: [48, 2], shotgun: [13, 7], rifle: [10, 9] };
+  var ANCHOR = { revolver: [46, 3], shotgun: [13, 7], rifle: [10, 9] };
   function buildFirstPerson() {
     const cv = (f) => toCanvas(f);
     return {
-      revolver: { frames: [0, 1, 2, 3].map((f) => cv(revolver2(f))), x: 120 - 48 + 22, anchor: ANCHOR.revolver },
-      shotgun: { frames: [0, 1, 2, 3].map((f) => cv(coachGun(f))), x: 120 - 13 + 6, anchor: ANCHOR.shotgun },
-      rifle: { frames: [0, 1, 2, 3].map((f) => cv(rifle(f))), x: 120 - 10 + 6, anchor: ANCHOR.rifle },
+      revolver: { frames: [0, 1, 2, 3].map((f) => cv(revolver2(f))), x: 120 - 46 + 14, anchor: ANCHOR.revolver },
+      shotgun: { frames: [0, 1, 2, 3].map((f) => cv(coachGun(f))), x: 120 - 13 + 18, anchor: ANCHOR.shotgun },
+      rifle: { frames: [0, 1, 2, 3].map((f) => cv(rifle(f))), x: 120 - 10 + 18, anchor: ANCHOR.rifle },
       sabre: { frames: [0, 1, 2, 3].map((f) => cv(sabre2(f))), x: 112, anchor: [0, 0] },
       flash: [0, 1, 2].map((v) => cv(muzzle(v))),
       smear: cv(smear()),
@@ -9142,8 +9393,9 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       for (const k in L.doors) doorShown[k] = L.doors[k];
       cam.x = L.player.x + 0.5;
       cam.y = L.player.y + 0.5;
-      cam.ang = L.player.dir * Math.PI / 2;
-      cam.ta = cam.ang;
+      cam.base = cam.ang = L.player.dir * Math.PI / 2;
+      cam.ta = cam.base;
+      cam.look = 0;
       cam.t = 1;
       anim.clear();
       hpGhost = run.hp;
@@ -9241,15 +9493,15 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       const col = on ? tone ? "#fff6e0" : TEXT : "#4a4060";
       let cy = y + h / 2 + dy;
       if (o.icon) {
-        o.icon(x + w / 2, cy - (label ? 6 : 0), col, on);
-        cy += 8;
+        o.icon(x + w / 2, cy - (label ? 8 : 0), col, on);
+        cy += 12;
       }
       if (label) {
         const lines = String(label).split("\n");
         if (o.display && on) {
           const sc = o.display, lh = 7 * sc + 3, y0 = cy - lines.length * lh / 2 - (o.sub ? 5 : 0) + 1;
           lines.forEach((ln, i) => text(ctx, ln, x + w / 2, y0 + i * lh, col, { align: "center", style: "display", scale: sc, preset: o.preset || "bone" }));
-          if (o.sub) led(o.sub, x + w / 2, y0 + lines.length * lh + 1, "center", on);
+          if (o.sub) text(ctx, o.sub, x + w / 2, y0 + lines.length * lh + 2, "#ffffff", { align: "center", style: "outline" });
         } else {
           const lh = 9, y0 = cy - lines.length * lh / 2 + 1 - (o.sub ? 4 : 0);
           lines.forEach((ln, i) => text(ctx, ln, x + w / 2, y0 + i * lh, o.icon ? on ? DIM : col : col, { align: "center", style: o.icon ? "body" : "outline" }));
@@ -9470,7 +9722,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         turn(run, a === "left" ? -1 : 1);
         cam.ta += (a === "left" ? -1 : 1) * Math.PI / 2;
         cam.ts = now2;
-        cam.as = cam.ang;
+        cam.as = cam.base;
         sfx("turn");
         return;
       }
@@ -10334,11 +10586,20 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
           act(q);
         }
       }
-      if (cam.ang !== cam.ta) {
+      if (cam.base !== cam.ta) {
         const k = Math.min(1, (now2 - cam.ts) / 150);
-        cam.ang = cam.as + (cam.ta - cam.as) * ease(k);
-        if (k >= 1) cam.ang = cam.ta;
+        cam.base = cam.as + (cam.ta - cam.as) * ease(k);
+        if (k >= 1) cam.base = cam.ta;
       }
+      let look = 0;
+      const eye2 = scene === "play" && !run.over && cam.base === cam.ta ? SW && SW.pend.target !== null ? L.enemies.find((e) => e.id === SW.pend.target && !e.dead) : currentTarget(run, 12) : null;
+      if (eye2) {
+        const a = A2(eye2), dx = a.x - cam.x, dy = a.y - cam.y, off = Math.atan2(-dx * Math.sin(cam.base) + dy * Math.cos(cam.base), dx * Math.cos(cam.base) + dy * Math.sin(cam.base));
+        if (Math.abs(off) > 0.36 && Math.abs(off) < 1.2) look = Math.sign(off) * Math.min(0.45, Math.abs(off) - 0.36);
+      }
+      cam.look += (look - cam.look) * Math.min(1, dt * 9);
+      if (Math.abs(look - cam.look) < 2e-3) cam.look = look;
+      cam.ang = cam.base + cam.look;
       for (const k in L.doors) {
         const target = L.doors[k] > 0 ? 1 : 0;
         doorShown[k] = doorShown[k] === void 0 ? L.doors[k] : Math.min(target, doorShown[k] + dt * 3);
@@ -10403,7 +10664,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
     }
     let CAM = null;
     function camBasis() {
-      const dirX = Math.cos(cam.ang), dirY = Math.sin(cam.ang), plX = -dirY * 0.66, plY = dirX * 0.66, inv = 1 / (plX * dirY - dirX * plY);
+      const dirX = Math.cos(cam.ang), dirY = Math.sin(cam.ang), plX = -dirY * FOV_PLANE, plY = dirX * FOV_PLANE, inv = 1 / (plX * dirY - dirX * plY);
       CAM = { dirX, dirY, plX, plY, inv };
     }
     const toCam = (wx, wy) => {
@@ -10457,9 +10718,24 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       FX.draw(ctx);
       drawTier();
     }
+    let lastView = 0, slowMs = 0;
+    function viewDue(L) {
+      const since = now2 - lastView;
+      slowMs += (view.ms - slowMs) * 0.05;
+      const still = cam.t >= 1 && cam.base === cam.ta && cam.look === lastLook && !busy && PFX.count() < 40 && fx.recoil <= 0 && fx.swing <= 0 && !L.enemies.some((e) => {
+        const a = A2(e);
+        return a.hurt > 0 || a.atk > 0 || a.heal > 0 || e.dead && a.die < 1 || Math.hypot(e.x + 0.5 - a.x, e.y + 0.5 - a.y) > 0.01;
+      });
+      lastLook = cam.look;
+      return since > (still ? 48 : slowMs > 11 ? 30 : 0);
+    }
+    let lastLook = 0;
     function drawView(L) {
-      view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now2 });
-      v32.set(view.buf);
+      if (viewDue(L)) {
+        lastView = now2;
+        view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A2, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: (k) => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now2 });
+        v32.set(view.buf);
+      }
       ctx.putImageData(vimg, 0, 0);
       ctx.save();
       ctx.beginPath();
@@ -10469,7 +10745,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
       collectRects(L);
       drawThreats(L);
       const bob = Math.sin(now2 / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
-      drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp2((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y, 0.15) }, VW, VH, now2);
+      drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp2((cam.ta - cam.base) * 14, -8, 8), light: view.lightAt(cam.x, cam.y, 0.15) }, VW, VH, now2);
       const tint = (col, a) => {
         if (a > 0.01) {
           ctx.globalAlpha = a;
@@ -10526,7 +10802,7 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         if (ty < 0.25) continue;
         const cx = VW / 2 * (1 + c[0] / ty), col = Math.round(clamp2(cx, 0, VW - 1));
         if (cx < -30 || cx > VW + 30 || ty > view.zbuf[col] + 0.3) continue;
-        const D = ENEMIES[e.type], spr = SPR[D.look], hPx = view.projH * spr.h / ty, wPx = hPx * spr.img.w / spr.img.h;
+        const D = ENEMIES[e.type], spr = SPR[D.look], hPx = view.projH * farScale(spr.h, Math.hypot(a.x - cam.x, a.y - cam.y)) / ty, wPx = hPx * spr.img.w / spr.img.h;
         const bottom = VH / 2 + view.projH * 0.5 / ty, top = bottom - hPx;
         enemyRects.push({ e, ty, cx, x0: cx - wPx * 0.32, x1: cx + wPx * 0.32, y0: top + hPx * 0.08, y1: bottom, hPx, wPx });
       }
@@ -11119,12 +11395,14 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         text(ctx, "CR", X0 - 1, ledY + 2, "#8a3a2a", { shadow: null });
         led(fmtK(Math.max(0, credit)), X0 + 11, ledY + 2);
         const b = free2 ? wallet.free.bet : wallet.bet, canBet = !busy && !free2;
-        led(free2 ? `FREE ${wallet.free.left}` : `BET ${fmt2(b)}`, VW / 2, ledY + 2, "center", true, free2 ? "#ff3aff" : LED);
+        led(free2 ? `FREE ${wallet.free.left}` : `BET ${fmt2(b)}`, VW / 2 - 4, ledY + 2, "center", true, free2 ? "#ff3aff" : LED);
         if (!free2) {
-          ctx.fillStyle = canBet ? BRASS[3] : BRASS[0];
-          tri(VW / 2 - 30, ledY + 5, 2, 3);
-          tri(VW / 2 + 30, ledY + 5, 0, 3);
-          btns.push({ x: VW / 2 - 52, y: ledY - 2, w: 40, h: 16, fn: () => bet(-1), on: canBet }, { x: VW / 2 + 12, y: ledY - 2, w: 40, h: 16, fn: () => bet(1), on: canBet });
+          for (const [x, d] of [[VW / 2 - 47, 2], [VW / 2 + 24, 0]]) {
+            bevel(x, ledY - 1, 14, 12);
+            ctx.fillStyle = canBet ? BRASS[4] : BRASS[0];
+            tri(x + 7 + (d ? -3 : 3), ledY + 5, d, 3);
+          }
+          btns.push({ x: VW / 2 - 62, y: ledY - 16, w: 56, h: 30, fn: () => bet(-1), on: canBet }, { x: VW / 2 + 6, y: ledY - 16, w: 56, h: 30, fn: () => bet(1), on: canBet });
         }
         const wcol = winShown > 0 ? winTarget < winShown ? BLOOD : GOLD : "#5a2a20";
         text(ctx, "WIN", X0 + W5 - 34, ledY + 2, "#8a3a2a", { shadow: null, align: "right" });

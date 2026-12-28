@@ -12,12 +12,12 @@ import * as G from '../world/game.js';
 import { beginStrike, windowOffers, previewStrike, respinReels, respinStrike, gambleStrike, applyStrike } from '../world/strike.js';
 import { T, DIRS } from '../world/maze.js';
 import { REALMS, ENEMIES, WEAPONS, THEME, KEY_NAMES, SPELLS, SPELL_ORDER, ROLE_TAGS, AMMO_NAMES, KINDS, ELITES } from '../world/data.js';
-import { createView } from '../gfx/raycast.js';
+import { FOV_PLANE, createView } from '../gfx/raycast.js';
 import { skyPanorama } from '../gfx/textures.js';
 import { buildSprites } from '../gfx/sprites.js';
 import { buildRealmGfx } from '../gfx/realm.js';
 import { createParticles } from '../gfx/particles.js';
-import { gfxEvent, sceneSprites, setSpriteHeights } from '../gfx/hooks.js';
+import { farScale, gfxEvent, sceneSprites, setSpriteHeights } from '../gfx/hooks.js';
 import { buildSymbols } from '../gfx/icons.js';
 import { buildFirstPerson, drawWeapon } from '../gfx/weapons.js';
 import { ROLE_EYE } from '../gfx/rig.js';
@@ -110,7 +110,7 @@ export function startApp() {
     RG = buildRealmGfx(L, realm.id, SPR); PFX.setRealm(RG, realm.id);   // [gfx] textures, look, light maps, stains
     for (const k in doorShown) delete doorShown[k];
     for (const k in L.doors) doorShown[k] = L.doors[k];
-    cam.x = L.player.x + 0.5; cam.y = L.player.y + 0.5; cam.ang = L.player.dir * Math.PI / 2; cam.ta = cam.ang; cam.t = 1;
+    cam.x = L.player.x + 0.5; cam.y = L.player.y + 0.5; cam.base = cam.ang = L.player.dir * Math.PI / 2; cam.ta = cam.base; cam.look = 0; cam.t = 1;
     anim.clear();
     hpGhost = run.hp;
   }
@@ -170,13 +170,13 @@ export function startApp() {
     if (down) { ctx.globalAlpha = 0.1; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 2, y + 2 + dy, w - 4, h - 4); ctx.globalAlpha = 1; }
     const col = on ? (tone ? '#fff6e0' : TEXT) : '#4a4060';
     let cy = y + h / 2 + dy;
-    if (o.icon) { o.icon(x + w / 2, cy - (label ? 6 : 0), col, on); cy += 8; }
+    if (o.icon) { o.icon(x + w / 2, cy - (label ? 8 : 0), col, on); cy += 12; }
     if (label) {
       const lines = String(label).split('\n');
       if (o.display && on) {
         const sc = o.display, lh = 7 * sc + 3, y0 = cy - (lines.length * lh) / 2 - (o.sub ? 5 : 0) + 1;
         lines.forEach((ln, i) => text(ctx, ln, x + w / 2, y0 + i * lh, col, { align: 'center', style: 'display', scale: sc, preset: o.preset || 'bone' }));
-        if (o.sub) led(o.sub, x + w / 2, y0 + lines.length * lh + 1, 'center', on);
+        if (o.sub) text(ctx, o.sub, x + w / 2, y0 + lines.length * lh + 2, '#ffffff', { align: 'center', style: 'outline' });
       } else {
         const lh = 9, y0 = cy - lines.length * lh / 2 + 1 - (o.sub ? 4 : 0);
         lines.forEach((ln, i) => text(ctx, ln, x + w / 2, y0 + i * lh, o.icon ? (on ? DIM : col) : col, { align: 'center', style: o.icon ? 'body' : 'outline' }));
@@ -287,7 +287,7 @@ export function startApp() {
     }
     if (busy || cam.t < 1) { if (MOVES.includes(a)) queued = a; return; }
     const L = run.level;
-    if (a === 'left' || a === 'right') { G.turn(run, a === 'left' ? -1 : 1); cam.ta += (a === 'left' ? -1 : 1) * Math.PI / 2; cam.ts = now; cam.as = cam.ang; sfx('turn'); return; }
+    if (a === 'left' || a === 'right') { G.turn(run, a === 'left' ? -1 : 1); cam.ta += (a === 'left' ? -1 : 1) * Math.PI / 2; cam.ts = now; cam.as = cam.base; sfx('turn'); return; }
     if (['fwd', 'back', 'sleft', 'sright'].includes(a)) {
       const rel = { fwd: 0, sright: 1, back: 2, sleft: 3 }[a], fx0 = L.player.x, fy0 = L.player.y;
       const r = G.step(run, rel);
@@ -722,7 +722,16 @@ export function startApp() {
     const tx = L.player.x + 0.5, ty = L.player.y + 0.5;
     if (cam.t < 1) { cam.t = Math.min(1, cam.t + dt / 0.16); const k = ease(cam.t); cam.x = cam.fx + (tx - cam.fx) * k; cam.y = cam.fy + (ty - cam.fy) * k; }
     else { cam.x = tx; cam.y = ty; if (queued && !busy && !SW) { const q = queued; queued = null; act(q); } }
-    if (cam.ang !== cam.ta) { const k = Math.min(1, (now - cam.ts) / 150); cam.ang = cam.as + (cam.ta - cam.as) * ease(k); if (k >= 1) cam.ang = cam.ta; }
+    if (cam.base !== cam.ta) { const k = Math.min(1, (now - cam.ts) / 150); cam.base = cam.as + (cam.ta - cam.as) * ease(k); if (k >= 1) cam.base = cam.ta; }
+    // a glance: the head turns a little toward a target near the edge of the view, so what can be hit can be seen
+    let look = 0;
+    const eye = scene === 'play' && !run.over && cam.base === cam.ta ? (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target && !e.dead) : G.currentTarget(run, 12)) : null;
+    if (eye) {
+      const a = A(eye), dx = a.x - cam.x, dy = a.y - cam.y, off = Math.atan2(-dx * Math.sin(cam.base) + dy * Math.cos(cam.base), dx * Math.cos(cam.base) + dy * Math.sin(cam.base));
+      if (Math.abs(off) > 0.36 && Math.abs(off) < 1.2) look = Math.sign(off) * Math.min(0.45, Math.abs(off) - 0.36);
+    }
+    cam.look += (look - cam.look) * Math.min(1, dt * 9); if (Math.abs(look - cam.look) < 0.002) cam.look = look;
+    cam.ang = cam.base + cam.look;
     for (const k in L.doors) { const target = L.doors[k] > 0 ? 1 : 0; doorShown[k] = doorShown[k] === undefined ? L.doors[k] : Math.min(target, doorShown[k] + dt * 3); }
     const stop = now < hitstopUntil;
     for (const e of L.enemies) {
@@ -766,7 +775,7 @@ export function startApp() {
   // ------------------------------------------------------------------------------------------------ projection
   let CAM = null;
   function camBasis() {
-    const dirX = Math.cos(cam.ang), dirY = Math.sin(cam.ang), plX = -dirY * 0.66, plY = dirX * 0.66, inv = 1 / (plX * dirY - dirX * plY);
+    const dirX = Math.cos(cam.ang), dirY = Math.sin(cam.ang), plX = -dirY * FOV_PLANE, plY = dirX * FOV_PLANE, inv = 1 / (plX * dirY - dirX * plY);
     CAM = { dirX, dirY, plX, plY, inv };
   }
   const toCam = (wx, wy) => { const rx = wx - cam.x, ry = wy - cam.y; return [CAM.inv * (CAM.dirY * rx - CAM.dirX * ry), CAM.inv * (-CAM.plY * rx + CAM.plX * ry)]; };
@@ -806,16 +815,28 @@ export function startApp() {
     drawTier();
   }
 
+  // The view is redrawn at 60 fps while anything moves, and at 20 fps when only idle breathing and torches are left;
+  // a slow device halves the rate of the 3D view and keeps the rest of the screen smooth.
+  let lastView = 0, slowMs = 0;
+  function viewDue(L) {
+    const since = now - lastView;
+    slowMs += (view.ms - slowMs) * 0.05;
+    const still = cam.t >= 1 && cam.base === cam.ta && cam.look === lastLook && !busy && PFX.count() < 40 && fx.recoil <= 0 && fx.swing <= 0
+      && !L.enemies.some(e => { const a = A(e); return a.hurt > 0 || a.atk > 0 || a.heal > 0 || (e.dead && a.die < 1) || Math.hypot(e.x + 0.5 - a.x, e.y + 0.5 - a.y) > 0.01; });
+    lastLook = cam.look;
+    return since > (still ? 48 : slowMs > 11 ? 30 : 0);
+  }
+  let lastLook = 0;
   function drawView(L) {
-    view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now });
-    v32.set(view.buf); ctx.putImageData(vimg, 0, 0);
+    if (viewDue(L)) { lastView = now; view.render({ L, ...RG, sky: SKY, cam, sprites: sceneSprites(L, SPR, A, ENEMIES, cam, animNow, run.target, RG.dressing), doorAnim: k => doorShown[k] ?? L.doors[k] ?? 0, particles: PFX, dyn: PFX.lights(), time: now }); v32.set(view.buf); }
+    ctx.putImageData(vimg, 0, 0);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
     const inReach = new Set(G.targets(run)), chosen = scene === 'play' && !run.over ? (SW && SW.pend.target !== null ? L.enemies.find(e => e.id === SW.pend.target) : G.currentTarget(run, 12)) : null;
     collectRects(L);
     drawThreats(L);
     // the hunter's weapon (after the floor marks, before the HUD)
     const bob = Math.sin(now / 500) * 1.5 + (cam.t < 1 ? Math.abs(Math.sin(cam.t * Math.PI)) * 3 : 0);
-    drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.ang) * 14, -8, 8), light: view.lightAt(cam.x, cam.y, 0.15) }, VW, VH, now);   // [gfx]
+    drawWeapon(ctx, FPW, run.weapon, { fire: fx.recoil, swing: fx.swing, bob, sway: clamp((cam.ta - cam.base) * 14, -8, 8), light: view.lightAt(cam.x, cam.y, 0.15) }, VW, VH, now);   // [gfx]
     // tints and the damage edges
     const tint = (col, a) => { if (a > 0.01) { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; } };
     tint('#40ff60', fx.green * 0.14); tint('#9040ff', fx.purple * 0.28);
@@ -858,7 +879,7 @@ export function startApp() {
       if (ty < 0.25) continue;
       const cx = VW / 2 * (1 + c[0] / ty), col = Math.round(clamp(cx, 0, VW - 1));
       if (cx < -30 || cx > VW + 30 || ty > view.zbuf[col] + 0.3) continue;
-      const D = ENEMIES[e.type], spr = SPR[D.look], hPx = view.projH * spr.h / ty, wPx = hPx * spr.img.w / spr.img.h;
+      const D = ENEMIES[e.type], spr = SPR[D.look], hPx = view.projH * farScale(spr.h, Math.hypot(a.x - cam.x, a.y - cam.y)) / ty, wPx = hPx * spr.img.w / spr.img.h;
       const bottom = VH / 2 + view.projH * 0.5 / ty, top = bottom - hPx;
       enemyRects.push({ e, ty, cx, x0: cx - wPx * 0.32, x1: cx + wPx * 0.32, y0: top + hPx * 0.08, y1: bottom, hPx, wPx });
     }
@@ -1256,10 +1277,10 @@ export function startApp() {
       const credit = wallet.balance - hiddenWin - (winTarget - winShown);
       text(ctx, 'CR', X0 - 1, ledY + 2, '#8a3a2a', { shadow: null }); led(fmtK(Math.max(0, credit)), X0 + 11, ledY + 2);
       const b = free ? wallet.free.bet : wallet.bet, canBet = !busy && !free;
-      led(free ? `FREE ${wallet.free.left}` : `BET ${fmt(b)}`, VW / 2, ledY + 2, 'center', true, free ? '#ff3aff' : LED);
+      led(free ? `FREE ${wallet.free.left}` : `BET ${fmt(b)}`, VW / 2 - 4, ledY + 2, 'center', true, free ? '#ff3aff' : LED);
       if (!free) {
-        ctx.fillStyle = canBet ? BRASS[3] : BRASS[0]; tri(VW / 2 - 30, ledY + 5, 2, 3); tri(VW / 2 + 30, ledY + 5, 0, 3);
-        btns.push({ x: VW / 2 - 52, y: ledY - 2, w: 40, h: 16, fn: () => bet(-1), on: canBet }, { x: VW / 2 + 12, y: ledY - 2, w: 40, h: 16, fn: () => bet(1), on: canBet });
+        for (const [x, d] of [[VW / 2 - 47, 2], [VW / 2 + 24, 0]]) { bevel(x, ledY - 1, 14, 12); ctx.fillStyle = canBet ? BRASS[4] : BRASS[0]; tri(x + 7 + (d ? -3 : 3), ledY + 5, d, 3); }
+        btns.push({ x: VW / 2 - 62, y: ledY - 16, w: 56, h: 30, fn: () => bet(-1), on: canBet }, { x: VW / 2 + 6, y: ledY - 16, w: 56, h: 30, fn: () => bet(1), on: canBet });
       }
       const wcol = winShown > 0 ? (winTarget < winShown ? BLOOD : GOLD) : '#5a2a20';
       text(ctx, 'WIN', X0 + W5 - 34, ledY + 2, '#8a3a2a', { shadow: null, align: 'right' });

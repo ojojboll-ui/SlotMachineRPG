@@ -14,7 +14,7 @@ import { T, isDoorTile } from '../world/maze.js';
 import { BAYER } from './paint.js';
 import { TS } from './textures.js';
 
-const FOV_PLANE = 0.66, LQ = 8, LMAX = 1.2;   // light is capped so lit texels keep their hue instead of clipping            // light quantisation steps (the visible 90s banding)
+export const FOV_PLANE = 0.6, LQ = 8, LMAX = 1.2;   // light is capped so lit texels keep their hue instead of clipping            // light quantisation steps (the visible 90s banding)
 const INVQ = 1 / LQ;
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 

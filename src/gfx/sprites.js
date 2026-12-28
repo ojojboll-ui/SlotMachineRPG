@@ -220,6 +220,85 @@ function cage() {
   }, { round: 2 });
 }
 
+function standingStone() {
+  return bake(44, 96, (c, m) => {
+    poly(c, [6, 96, 9, 30, 14, 10, 24, 2, 33, 8, 37, 34, 40, 96], m('stone', 120));
+    stroke(c, [15, 20, 13, 60], m('stone', 122, -0.25), 1); stroke(c, [32, 40, 34, 80], m('stone', 122, -0.25), 1);
+    c.lineWidth = 2; c.strokeStyle = m.e('#5ae0c8'); c.beginPath(); c.arc(23, 28, 7, 0.5, 5.6); c.stroke();           // carved, faintly lit runes
+    stroke(c, [23, 42, 23, 56, 17, 50], m.e('#5ae0c8'), 2); stroke(c, [18, 64, 28, 64], m.e('#3aa898'), 2); stroke(c, [23, 64, 23, 74], m.e('#3aa898'), 2);
+    for (let i = 0; i < 7; i++) poly(c, [2 + i * 6, 96, 5 + i * 6, 84 + (i % 3) * 3, 8 + i * 6, 96], m('moss', 150));
+    ell(c, 12, 34, 4, 7, m('moss', 140)); ell(c, 33, 60, 4, 6, m('moss', 140));
+  });
+}
+function hangingTree() {
+  return bake(88, 112, (c, m) => {
+    poly(c, [36, 112, 40, 70, 34, 44, 40, 30, 50, 34, 52, 70, 60, 112], m('wood', 120, -0.12));
+    const br = (pts, w) => stroke(c, pts, m('wood', 115, -0.12), w);
+    br([42, 44, 24, 28, 8, 26], 6); br([24, 28, 18, 10], 3); br([10, 26, 2, 16], 2); br([48, 40, 66, 22, 84, 20], 6); br([66, 22, 70, 4], 3); br([44, 34, 46, 6], 5); br([46, 14, 36, 2], 2); br([76, 20, 86, 8], 2);
+    ell(c, 45, 56, 4, 6, m('void', 130)); poly(c, [28, 112, 38, 100, 58, 100, 70, 112], m('wood', 118, -0.15));
+    stroke(c, [74, 22, 74, 52], m('bone', 140), 2); c.lineWidth = 2.5; c.strokeStyle = m('bone', 142); c.beginPath(); c.ellipse(74, 60, 5, 8, 0, 0, 7); c.stroke();
+  }, { round: 4 });
+}
+function piano() {
+  return bake(88, 60, (c, m) => {
+    c.fillStyle = m('wood', 100, -0.2); c.fillRect(10, 34, 6, 26); c.fillRect(72, 34, 6, 26); c.fillRect(42, 40, 5, 20);
+    poly(c, [8, 22, 18, 0, 84, 4, 80, 24], m('cloth', 105));                                                       // the raised lid
+    poly(c, [2, 22, 86, 22, 84, 38, 4, 38], m('cloth', 130, 0.1)); c.fillStyle = m('gold', 132); c.fillRect(4, 22, 80, 1);
+    c.fillStyle = m('wax', 150, 0.2); c.fillRect(8, 30, 72, 6); for (let i = 0; i < 17; i++) if (i % 7 !== 2 && i % 7 !== 6) { c.fillStyle = m('void', 155); c.fillRect(11 + i * 4, 30, 2, 3); }
+    c.fillStyle = m('paper', 150, 0.2); c.fillRect(34, 11, 18, 11); for (const y of [13, 16, 19]) { c.fillStyle = m('void', 152); c.fillRect(36, y, 14, 1); }
+    c.fillStyle = m('wax', 150); c.fillRect(14, 14, 3, 8); ell(c, 15.5, 11, 1.8, 3, m.f('#ffc060'));
+  }, { round: 3 });
+}
+function sofa() {
+  return bake(80, 48, (c, m) => {
+    c.fillStyle = m('wood', 100); c.fillRect(8, 40, 5, 8); c.fillRect(67, 40, 5, 8);
+    poly(c, [6, 32, 8, 8, 24, 3, 40, 6, 56, 3, 72, 8, 74, 32], m('velvet', 110)); stroke(c, [8, 8, 24, 3, 40, 6, 56, 3, 72, 8], m('gold', 114), 2);
+    for (const [x, y] of [[20, 14], [32, 20], [44, 14], [56, 20], [26, 26], [50, 26]]) ell(c, x, y, 1.4, 1.4, m('gold', 118));
+    c.fillStyle = m('velvet', 135, 0.1); c.fillRect(10, 27, 29, 10); c.fillRect(41, 27, 29, 10); c.fillStyle = m('velvet', 130, -0.1); c.fillRect(6, 36, 68, 6);
+    ell(c, 7, 27, 7, 7, m('velvet', 150, 0.05)); ell(c, 73, 27, 7, 7, m('velvet', 150, 0.05)); c.fillStyle = m('velvet', 148); c.fillRect(2, 28, 9, 14); c.fillRect(69, 28, 9, 14);
+  });
+}
+function grandClock() {
+  return bake(40, 104, (c, m) => {
+    c.fillStyle = m('wood', 100); c.fillRect(8, 34, 24, 58); c.fillStyle = m('wood', 110, 0.1); c.fillRect(4, 90, 32, 14); c.fillRect(5, 12, 30, 24);
+    poly(c, [3, 13, 20, 1, 37, 13], m('wood', 115, 0.1)); ell(c, 20, 3, 2.5, 2.5, m('gold', 120));
+    ell(c, 20, 24, 10, 10, m('gold', 125)); ell(c, 20, 24, 8, 8, m.e('#ffe8b0'));
+    stroke(c, [20, 24, 20, 18], m('void', 140), 1.5); stroke(c, [20, 24, 24, 27], m('void', 140), 1.5); for (const [x, y] of [[20, 17], [27, 24], [20, 31], [13, 24]]) { c.fillStyle = m('void', 140); c.fillRect(x - 0.5, y - 0.5, 1, 1); }
+    c.fillStyle = m('void', 115); c.fillRect(12, 40, 16, 46); stroke(c, [20, 40, 22, 70], m('gold', 125), 1.5); ell(c, 22, 73, 5, 5, m('gold', 130, 0.1));
+  }, { round: 3 });
+}
+function organ() {
+  return bake(96, 112, (c, m) => {
+    c.fillStyle = m('wood', 90, -0.1); c.fillRect(4, 40, 88, 72); poly(c, [0, 42, 48, 30, 96, 42, 96, 48, 0, 48], m('wood', 95, 0.1));
+    for (let i = 0; i < 11; i++) { const h = 34 + Math.abs(i - 5) * -4 + 22, x = 7 + i * 7.5; c.fillStyle = m('gold', 110 + i % 2 * 4); c.fillRect(x, 60 - h, 6, h); poly(c, [x, 60 - h, x + 3, 56 - h, x + 6, 60 - h], m('gold', 112, 0.2)); c.fillStyle = m('void', 130); c.fillRect(x + 1.5, 50, 3, 5); }
+    c.fillStyle = m('wood', 130); c.fillRect(14, 66, 68, 8); c.fillRect(10, 78, 76, 8);
+    c.fillStyle = m('wax', 145, 0.2); c.fillRect(18, 72, 60, 4); c.fillRect(16, 84, 64, 4); for (let i = 0; i < 14; i++) if (i % 7 !== 2 && i % 7 !== 6) { c.fillStyle = m('void', 150); c.fillRect(20 + i * 4, 72, 2, 2); c.fillRect(20 + i * 4, 84, 2, 2); }
+    for (const x of [8, 86]) { c.fillStyle = m('wax', 150); c.fillRect(x, 60, 3, 8); ell(c, x + 1.5, 57, 1.8, 3, m.f('#ffb040')); }
+    c.fillStyle = m('wood', 125, -0.2); c.fillRect(26, 94, 44, 14);
+  }, { round: 3 });
+}
+function idol() {
+  return bake(64, 88, (c, m) => {
+    poly(c, [8, 88, 12, 68, 52, 68, 56, 88], m('stone', 100)); c.fillStyle = m('stone', 105, 0.15); c.fillRect(8, 65, 48, 5);
+    ell(c, 32, 50, 19, 17, m('drowned', 120)); ell(c, 15, 60, 8, 6, m('drowned', 135)); ell(c, 49, 60, 8, 6, m('drowned', 135));     // squat body, folded legs
+    ell(c, 32, 22, 15, 17, m('drowned', 140, 0.05)); poly(c, [18, 14, 6, 2, 24, 8], m('drowned', 130)); poly(c, [46, 14, 58, 2, 40, 8], m('drowned', 130));
+    for (let i = 0; i < 6; i++) curve(c, [22 + i * 4, 32, 18 + i * 5, 44, 20 + i * 5 + (i % 2) * 3, 54], m('drowned', 155 + i % 2 * 5, 0.08), 3);   // tendrils over the chest
+    ell(c, 25, 21, 4, 3, m.e('#e8f080')); ell(c, 39, 21, 4, 3, m.e('#e8f080')); c.fillStyle = m('void', 170); c.fillRect(24.5, 19, 1.5, 5); c.fillRect(38.5, 19, 1.5, 5);
+    ell(c, 32, 10, 2.5, 2.5, m.e('#ff3a2a'));
+  });
+}
+function boneThrone() {
+  return bake(68, 100, (c, m) => {
+    poly(c, [12, 74, 14, 18, 34, 6, 54, 18, 56, 74], m('void', 100));
+    for (let i = 0; i < 5; i++) stroke(c, [16 + i * 9, 72, 12 + i * 11, 14 - (2 - Math.abs(i - 2)) * 5], m('bone', 110 + i % 2 * 5), 4);       // a back of long bones
+    for (let i = 0; i < 4; i++) curve(c, [16, 34 + i * 9, 34, 28 + i * 9, 52, 34 + i * 9], m('bone', 120, -0.05), 2.5);
+    c.fillStyle = m('velvet', 130); c.fillRect(12, 66, 44, 8); c.fillStyle = m('bone', 125); c.fillRect(8, 74, 52, 5);
+    for (const x of [8, 60]) { stroke(c, [x, 56, x, 98], m('bone', 140), 5); ell(c, x, 54, 6, 6, m('bone', 150, 0.1)); ell(c, x - 2, 54, 1.4, 1.6, m('void', 160)); ell(c, x + 2, 54, 1.4, 1.6, m('void', 160)); }
+    ell(c, 34, 14, 9, 9, m('bone', 150, 0.1)); c.fillStyle = m('bone', 150); c.fillRect(29, 20, 10, 6); ell(c, 30.5, 14, 2.2, 2.6, m.e('#ff3a2a')); ell(c, 37.5, 14, 2.2, 2.6, m.e('#ff3a2a'));
+    for (let i = 0; i < 4; i++) ell(c, 18 + i * 11, 88, 5.5, 5, m('bone', 130 + i * 3, -0.05)); for (let i = 0; i < 4; i++) { ell(c, 16.5 + i * 11, 88, 1.2, 1.4, m('void', 150)); ell(c, 20 + i * 11, 88, 1.2, 1.4, m('void', 150)); }
+  }, { round: 3 });
+}
+
 // ------------------------------------------------------------------------- set dressing (cosmetic, never blocking)
 const tuft = () => bake(24, 16, (c, m) => { for (let i = 0; i < 7; i++) poly(c, [3 + i * 3, 16, 4 + i * 3 + (i % 3 - 1) * 2, 3 + (i % 3) * 3, 6 + i * 3, 16], m('moss', 120 + i)); });
 const shrooms = () => bake(20, 16, (c, m) => { for (const [x, h, r] of [[5, 8, 4], [12, 11, 5], [16, 6, 3]]) { c.fillStyle = m('wax', 120); c.fillRect(x - 1, 16 - h, 2, h); ell(c, x, 16 - h, r, r * 0.6, m.e(x === 12 ? '#9affe8' : '#5ae0c8')); } }, { round: 2 });
@@ -265,6 +344,10 @@ export function buildSprites() {
     statue: { img: statue(), h: 1.15, prop: 1 }, bookcase: { img: bookcase(), h: 1.0, prop: 1 }, pew: { img: pew(), h: 0.45, prop: 1 },
     altar: { img: altar(), h: 0.55, prop: 1, light: [1.0, 0.45, 0.2], lightR: 3.5 }, tombstone: { img: tombstone(), h: 0.6, prop: 1 },
     barrel: { img: barrel(), h: 0.5, prop: 1 }, cage: { img: cage(), h: 0.95, prop: 1 },
+    headstone: { img: tombstone(), h: 0.6, prop: 1 }, standing_stone: { img: standingStone(), h: 1.1, prop: 1, light: [0.15, 0.5, 0.45], lightR: 2.5 },
+    hanging_tree: { img: hangingTree(), h: 1.4, prop: 1 }, piano: { img: piano(), h: 0.62, prop: 1 }, sofa: { img: sofa(), h: 0.46, prop: 1 },
+    grand_clock: { img: grandClock(), h: 1.0, prop: 1 }, organ: { img: organ(), h: 1.1, prop: 1, light: [0.9, 0.5, 0.2], lightR: 3 },
+    idol: { img: idol(), h: 0.8, prop: 1 }, bone_throne: { img: boneThrone(), h: 0.95, prop: 1 },
     // cosmetic set dressing (realm.js scatters it with an art RNG)
     tuft: { img: tuft(), h: 0.14 }, shrooms: { img: shrooms(), h: 0.14 }, roots: { img: roots(), h: 0.09 }, books: { img: books(), h: 0.11 }, vase: { img: vase(), h: 0.12 },
     stubs: { img: stubs(), h: 0.13 }, skulls: { img: skulls(), h: 0.13 }, rubble: { img: rubble(), h: 0.09 },

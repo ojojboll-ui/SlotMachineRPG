@@ -29,6 +29,9 @@ const ICHOR = { drowned: 'ichorGreen', mass: 'gore', waiter: 'ichorGreen', shade
  * Billboards for one frame. A(e) is the UI's per-enemy animation state ({ x, y, hurt, atk, die, heal, wake }),
  * targetId the chosen target (it gets a full-strength rim light).
  */
+/** Enemies far off are drawn a little larger than life, so a pack across the hall can still be read. */
+export const farScale = (h, d) => Math.max(h, Math.min(1.1, h * (1 + 0.3 * Math.max(0, Math.min(1, (d - 2) / 3)))));
+
 export function sceneSprites(L, SPR, A, ENEMIES, cam, now, targetId, dressing) {
   const out = dressing ? dressing.slice() : [];
   for (const d of L.decos) { const s = SPR[d.kind]; if (s && s.img) out.push({ x: d.x + 0.5, y: d.y + 0.5, img: s.img, h: s.h, bright: s.light ? 0.5 : 0, shadow: s.light ? 0 : 0.25 }); }
@@ -45,7 +48,7 @@ export function sceneSprites(L, SPR, A, ENEMIES, cam, now, targetId, dressing) {
     const walking = !e.dead && Math.hypot(e.x + 0.5 - a.x, e.y + 0.5 - a.y) > 0.04;
     const img = enemyFrame(s, { die: e.dead ? Math.max(0.001, a.die) : 0, hurt: a.hurt > 0.25 ? a.hurt : 0, atk: a.atk, walking, summon: a.summon || 0 }, now, e.id);
     out.push({
-      x: a.x + (cam.x - a.x) / toward * lunge, y: a.y + (cam.y - a.y) / toward * lunge, img, h: s.h,
+      x: a.x + (cam.x - a.x) / toward * lunge, y: a.y + (cam.y - a.y) / toward * lunge, img, h: farScale(s.h, toward),
       lift: e.dead ? 0 : Math.sin(now / 420 + e.id) * 0.01,
       flash: a.hurt > 0.82 ? 1 : 0,                                   // one white frame on the hit
       tintC: a.heal > 0.3 ? [90, 255, 110] : null, tintK: a.heal > 0.3 ? a.heal * 0.5 : 0,
