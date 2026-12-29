@@ -6896,7 +6896,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       ky = k * 5;
       kx = k * 3;
     }
-    const { img, at } = Wp.frame(f), x = Math.round(Wp.x + kx + (st.sway || 0)), y = Math.round(VH2 - img.height + 4 + ky + (st.bob || 0));
+    const { img, at } = Wp.frame(f), x = Math.round(Wp.x + kx + (st.sway || 0)), y = Math.round(VH2 - img.height + (key2 === "sabre" ? 12 : 22) + ky + (st.bob || 0));
     ctx.drawImage(tinted(FPW, img, key2 + f, light), x, y);
     if (key2 !== "sabre" && fire > 0.6) {
       const fl = FPW.flash[(now2 / 50 | 0) % 3], s = fire > 0.82 ? 48 : 32, ax = x + at[0], ay = y + at[1];

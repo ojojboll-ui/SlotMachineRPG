@@ -173,7 +173,7 @@ export function drawWeapon(ctx, FPW, key, st, VW, VH, now) {
     const k = fire > 0.82 ? 1 : fire;                     // the pose itself recoils; a little push on top
     ky = k * 5; kx = k * 3;
   }
-  const { img, at } = Wp.frame(f), x = Math.round(Wp.x + kx + (st.sway || 0)), y = Math.round(VH - img.height + 4 + ky + (st.bob || 0));
+  const { img, at } = Wp.frame(f), x = Math.round(Wp.x + kx + (st.sway || 0)), y = Math.round(VH - img.height + (key === 'sabre' ? 12 : 22) + ky + (st.bob || 0));
   ctx.drawImage(tinted(FPW, img, key + f, light), x, y);
   if (key !== 'sabre' && fire > 0.6) {
     const fl = FPW.flash[(now / 50 | 0) % 3], s = fire > 0.82 ? 48 : 32, ax = x + at[0], ay = y + at[1];
