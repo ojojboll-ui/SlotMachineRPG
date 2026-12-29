@@ -7,9 +7,10 @@
 
 import { bake } from './bake.js';
 import { createModel } from './model.js';
+import { drawHand } from './hand.js';
 import { toCanvas, ell, poly } from './paint.js';
 
-const W = 190, H = 160;      // the picture covers the lower right of the 240-px view
+const W = 150, H = 116;      // small and low in the corner: the enemies are the picture, not the hands
 /** Rotate about the x axis (pitch up > 0) round a pivot. */
 const pitch = (a, py, pz) => { const c = Math.cos(a), s = Math.sin(a); return ([x, y, z]) => [x, py + (y - py) * c + (z - pz) * s, pz + (z - pz) * c - (y - py) * s]; };
 const roll = (a, px, py) => { const c = Math.cos(a), s = Math.sin(a); return ([x, y, z]) => [px + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c, z]; };
@@ -23,32 +24,31 @@ function arm(m, wrist, elbow, r) {
   m.sweep([at(0.2, r * 1.42), at(0.24, r * 1.46)], 'coat', { tone: 0 });
   m.sweep([at(0.26, r * 1.36), at(1, r * 1.9)], 'coat', { tone: -0.2 });
 }
-/**
- * A right hand round an upright grip whose axis runs through (0, 0, -1.2). Bones first: metacarpals from the wrist to
- * the knuckles, three phalanges a finger, the thumb from its own root. trigger: the index finger lies on the trigger.
- */
-function rightHand(m, trigger) {
-  const palm = { group: 900 };
-  const K = [[2.75, 2.3, 0.1], [3.05, 0.5, 0], [2.95, -1.35, -0.5], [2.5, -3.05, -1.3]], Rk = [1.12, 1.16, 1.1, 0.98];
-  const base = [[1.5, 0.3, -7.6], [2, -0.5, -7.8], [2, -1.5, -8], [1.6, -2.5, -8]];
-  K.forEach((k, i) => m.sweep([[...base[i], 1.5], [...k, Rk[i]]], 'hand', palm));                       // back of the hand
-  m.sweep([[0.4, -2.2, -7.2, 1.7], [0.9, -3, -3.4, 1.5]], 'hand', palm);                                  // heel of the palm
-  m.sweep([[0.5, -0.4, -7, 1.75], [-0.7, 1.4, -4.8, 1.55], [-1.3, 2.7, -3.4, 1.2]], 'hand', palm);        // ball of the thumb
-  m.sweep([[-1.1, 2.8, -3.4, 1], [0.8, 3.1, -2.6, 0.95], [2.5, 2.6, -0.6, 1]], 'hand', palm);             // the web
-  const F = [
-    trigger ? [[2.4, 2.9, 3.2, 0.92], [1.6, 2.4, 4.6, 0.84], [0.2, 1.7, 4, 0.76]] : [[1.7, 2.4, 2.3, 0.92], [-1, 2.3, 2, 0.86], [-2.2, 2.2, 0.3, 0.78]],
-    [[1.7, 0.5, 2.3, 0.98], [-1, 0.35, 2, 0.9], [-2.3, 0.3, 0.2, 0.8]],
-    [[1.6, -1.35, 1.8, 0.94], [-1, -1.55, 1.5, 0.86], [-2.3, -1.5, -0.3, 0.77]],
-    [[1.4, -3, 1, 0.84], [-0.9, -3.25, 0.7, 0.76], [-2.05, -3.15, -0.9, 0.68]],
-  ];
-  F.forEach((f, i) => { m.sweep([[...K[i], Rk[i]], ...f], 'hand', { group: 901 + i, tone: -0.02 * i }); const t = f[2]; m.sweep([[t[0] - 0.5, t[1] + 0.12, t[2] - 0.15, 0.42], [t[0] - 0.42, t[1] + 0.12, t[2] - 0.55, 0.4]], 'nail', { line: 0, group: 901 + i }); });
-  m.sweep([[-1.3, 2.7, -3.4, 1.2], [-1.95, 3.8, -0.9, 0.98], [-1.75, 4.05, 1.7, 0.84]], 'hand', { group: 906, tone: 0.04 });     // thumb
-  m.sweep([[-1.8, 4.65, 1.5, 0.45], [-1.76, 4.6, 2, 0.4]], 'nail', { line: 0, group: 906 });
-}
+// Poses, in degrees at the knuckle, middle and end joint. Hand axes and limits: hand.js.
+/** Right hand round an upright grip whose axis runs near (0, 0, -1.2). trigger: the index finger reaches along the frame. */
+const gripPose = trigger => ({
+  wrist: [1.5, -1, -8.2], f: [0.13, 0, 1], n: [-1, 0, 0.13],
+  fingers: [trigger ? [16, 46, 34] : [72, 88, 42], [74, 88, 45], [76, 90, 45], [78, 92, 48]], spread: [trigger ? 3 : 0, 0, -1, -3],
+  thumb: trigger ? { dir: [0.72, 0.5, 0.5], hinge: [0, 0.6, -0.8], bend: [18, 12] } : { dir: [0.42, 0.82, 0.42], hinge: [0.3, 0.2, -1], bend: [14, 10] },   // along the frame; up the back of a sabre's grip
+});
+/** Right hand round the wrist of a stock, behind the receiver: the web on top, the index finger forward to the trigger. */
+const stockPose = {
+  wrist: [1.7, 1.2, -16.4], f: [0.08, -0.12, 1], n: [-1, -0.1, 0.08],
+  fingers: [[14, 40, 34], [70, 86, 45], [74, 88, 45], [78, 90, 48]], spread: [2, 0, -1, -3],
+  thumb: { dir: [0.62, 0.42, 0.66], hinge: [0, 0.5, -0.9], bend: [30, 20] },
+};
+/** Left hand under a fore-end: palm up, fingers closing up the far side, thumb lying along the near one. */
+const cradlePose = {
+  left: true, wrist: [-5.2, -1.6, 14.6], f: [0.62, 0.12, 0.78], n: [-0.1, 1, 0],
+  fingers: [[34, 62, 30], [40, 64, 32], [44, 66, 34], [48, 66, 36]], spread: [2, 0, -2, -4],
+  thumb: { dir: [0.72, 0.5, 0.48], hinge: [0.3, 1, 0], bend: [6, 14] },
+};
+export const POSES = { grip: gripPose(false), trigger: gripPose(true), stock: stockPose, cradle: cradlePose };
+const rightHand = (m, trigger) => drawHand(m, gripPose(trigger));
 const cam = (eye, at, focal, cx, cy) => ({ eye, at, focal, cx, cy });
 
-function revolver(f) {   // 0 idle, 1 fire, 2 recover, 3 cock
-  const m = createModel(W, H, cam([-7.5, 15, -33], [0.5, 2.5, 4], 235, 76, 74));
+function revolver(f, view) {   // 0 idle, 1 fire, 2 recover, 3 cock. view: another camera, for checking the anatomy
+  const m = createModel(W, H, view || cam([-7.5, 15, -33], [0.5, 2.5, 4], 146, 44, 56));
   const kick = [0.1, 0.36, 0.22, 0.13][f], cock = f === 3 ? 1.1 : 0;
   m.moved(pitch(kick, -2, -9), () => {
     m.cyl([0, 6.2, 5.4], [0, 6.2, 19.5], 1, 0.92, 'iron'); m.cyl([0, 6.2, 19.5], [0, 6.2, 19.6], 0.55, 0.55, 'void');
@@ -66,8 +66,8 @@ function revolver(f) {   // 0 idle, 1 fire, 2 recover, 3 cock
   return { img: m.render(), at: m.project(pitch(kick, -2, -9)([0, 6.2, 20])) };
 }
 /** Both long guns: muzzles far off near the middle of the view, the stock running back past the right shoulder. */
-function longGun(f, twin) {
-  const m = createModel(W, H, cam([-11, 15.5, -27], [-1.5, 1, 16], 178, 82, 78));
+function longGun(f, twin, view) {
+  const m = createModel(W, H, view || cam([-11, 17, -38], [-1.5, 1, 16], 148, 52, 58));
   const kick = [0, 0.12, 0.05, 0.02][f], bolt = !twin && f >= 2 ? (f === 2 ? 4.5 : 1.5) : 0, back = [0, -2.5, -1, 0][f];
   m.moved(move(0, 0, back), () => m.moved(pitch(kick, 0, -14), () => {
     if (twin) {
@@ -85,28 +85,16 @@ function longGun(f, twin) {
     m.sweep([[0, 4.5, 4, 1.7], [0, 4.4, 16, 1.75], [0, 4.7, 29, 1.45], [0, 5.1, 32, 1]], 'wood', { smooth: 1 });                                            // fore-end
     m.sweep([[0, 5.3, 31, 1.55], [0, 5.3, 31.6, 1.55]], 'gold');
     m.sweep([[0, 1.6, 3, 0.28], [0, -0.2, 2.6, 0.28], [0, -0.5, 0.6, 0.28], [0, 0.8, -1.4, 0.28]], 'gold', { smooth: 1 });
-    m.sweep([[0, 4.2, -3, 1.65], [0, 2.4, -7.5, 1.5], [0, 0.4, -12, 1.8], [0, -1.6, -19, 2.7], [0, -3, -26, 3.2]], 'wood', { smooth: 1 });                   // wrist and stock
-    m.moved(p => { const q = pitch(0.42, 0, 0)(p); return [q[0], q[1] + 1.9, q[2] - 5.6]; }, () => rightHand(m, true));
-    arm(m, [1.8, -3.4, -13.2], [13, -20, -28], 2.35);
-    leftHand(m);
+    m.sweep([[0, 4.2, -3, 1.6], [0, 2.7, -7, 1.35], [0, 1.4, -11, 1.45], [0, -0.8, -18, 2.4], [0, -2.4, -27, 3]], 'wood', { smooth: 1 });                   // wrist and stock
+    drawHand(m, stockPose);
+    arm(m, [1.7, 1, -17], [12, -16, -33], 2.2);
+    drawHand(m, cradlePose, 910);
     arm(m, [-4.6, -3.6, 11.5], [-13, -24, -8], 2.35);
   }));
   return { img: m.render(), at: m.project(pitch(kick, 0, -14)([0, 6.1, 46])) };
 }
-/** The left hand cradles the fore-end from below: palm up, fingers curling over the far side, thumb along the near one. */
-function leftHand(m) {
-  const palm = { group: 910 }, zs = [23.6, 21.6, 19.6, 17.8], r = [1.05, 1.1, 1.05, 0.92];
-  zs.forEach((z, i) => m.sweep([[-3.9, -2.6, 13.4 + i * -0.3, 1.55], [-1.2, 1.5, z - 0.6, 1.35]], 'hand', palm));
-  m.sweep([[-4, -1.6, 13.6, 1.7], [-3.2, 1.4, 17, 1.5], [-3, 2.8, 19.4, 1.15]], 'hand', palm);
-  zs.forEach((z, i) => {
-    m.sweep([[-1.2, 1.5, z - 0.6, r[i]], [1.7, 1.9, z, r[i] * 0.92], [2.7, 4.2, z + 0.2, r[i] * 0.86], [1.9, 6.1, z + 0.3, r[i] * 0.76]], 'hand', { group: 911 + i });
-    m.sweep([[1.85, 6.6, z + 0.3, 0.42], [1.5, 6.75, z + 0.3, 0.38]], 'nail', { line: 0, group: 911 + i });
-  });
-  m.sweep([[-3, 2.8, 19.4, 1.15], [-2.7, 4.6, 22, 0.98], [-2.2, 5.5, 24.8, 0.82]], 'hand', { group: 916, tone: 0.04 });
-  m.sweep([[-2.25, 6.05, 24.6, 0.45], [-2.15, 6.1, 25.1, 0.4]], 'nail', { line: 0, group: 916 });
-}
-function sabre(f) {   // 0 idle, 1 raised, 2 mid-slash (the blade is the smear), 3 followed through
-  const m = createModel(W, H, cam([-7.5, 13, -33], [0, 6, 4], 200, 88, 88));
+function sabre(f, view) {   // 0 idle, 1 raised, 2 mid-slash (the blade is the smear), 3 followed through
+  const m = createModel(W, H, view || cam([-7.5, 13, -33], [0, 6, 4], 128, 56, 74));
   const pose = [p => p, p => move(4, 5, -2)(roll(-0.75, 0, -6)(p)), p => move(-7, -1, 2)(roll(0.7, 0, -6)(p)), p => move(-7, 3, 4)(roll(0.95, 0, -6)(p))][f];
   m.moved(pose, () => {
     m.sweep([[0, 5, -0.6, 1.25], [0, 0, -1.2, 1.35], [0, -4.6, -2, 1.3]], 'wood', { smooth: 1 }); m.sweep([[0, -5.4, -2.2, 1.5], [0, -6, -2.3, 1.2]], 'gold');
@@ -134,7 +122,7 @@ function smear() {   // the sabre's slash: three bands sweeping right to left
   }, { outline: false, rim: 0 });
 }
 
-const MAKE = { revolver, shotgun: f => longGun(f, true), rifle: f => longGun(f, false), sabre };
+export const MAKE = { revolver, shotgun: (f, v) => longGun(f, true, v), rifle: (f, v) => longGun(f, false, v), sabre };
 
 /** The first-person weapons. Poses are rendered on first use, and the rest in the background a little after start-up. */
 export function buildFirstPerson() {
@@ -142,7 +130,7 @@ export function buildFirstPerson() {
   const jobs = [];
   for (const k of Object.keys(MAKE)) {
     const done = [];
-    FPW[k] = { x: 240 - W + (k === 'sabre' ? 12 : 28), frame: f => { if (!done[f]) { const r = MAKE[k](f); done[f] = { img: cv(r.img), at: r.at }; } return done[f]; } };
+    FPW[k] = { x: k === 'sabre' ? 122 : k === 'revolver' ? 118 : 104, frame: f => { if (!done[f]) { const r = MAKE[k](f); done[f] = { img: cv(r.img), at: r.at }; } return done[f]; } };
     for (let f = 0; f < 4; f++) jobs.push(() => FPW[k].frame(f));
   }
   const step = () => { if (jobs.length) { jobs.shift()(); setTimeout(step, 40); } };

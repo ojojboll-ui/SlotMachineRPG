@@ -5871,14 +5871,14 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     const look = LOOK[realmId] || LOOK.crypt;
     const tex2 = realmTextures(realmId);
     const sources = [];
-    const add = (list, flick) => {
+    const add2 = (list, flick) => {
       for (const d of list || []) {
         const s = SPR[d.kind];
         if (s && s.light) sources.push({ x: d.x + 0.5, y: d.y + 0.5, c: s.light, r: s.lightR || 4.5, flicker: flick && s.flicker !== false });
       }
     };
-    add(L.decos, true);
-    add(L.props, true);
+    add2(L.decos, true);
+    add2(L.props, true);
     sources.push({ x: L.exit.x + 0.5, y: L.exit.y + 0.5, c: look.exitLight, r: 3, tile: [L.exit.x, L.exit.y] });
     for (const s of wallLights(L, tex2)) sources.push(s);
     const opaque2 = (x, y) => {
@@ -6605,9 +6605,75 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     return M;
   }
 
+  // src/gfx/hand.js
+  var add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  var cross2 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  var dot2 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var norm2 = (a) => {
+    const l = Math.hypot(...a) || 1;
+    return a.map((v) => v / l);
+  };
+  var spin2 = (v, k, a) => {
+    const c = Math.cos(a), s = Math.sin(a), x = cross2(k, v), d = dot2(k, v) * (1 - c);
+    return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d];
+  };
+  var rad = (d) => d * Math.PI / 180;
+  var lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  var FINGERS = [
+    { name: "index", at: [9.2, 2.9, 0.05], len: [4.5, 2.6, 2.1], r: [1.08, 0.95, 0.86, 0.72] },
+    { name: "middle", at: [9.5, 0.95, -0.2], len: [4.9, 3, 2.2], r: [1.12, 0.98, 0.88, 0.74] },
+    { name: "ring", at: [9, -1, -0.1], len: [4.6, 2.8, 2.2], r: [1.05, 0.92, 0.83, 0.7] },
+    { name: "little", at: [8.1, -2.8, 0.2], len: [3.6, 2.1, 1.9], r: [0.94, 0.81, 0.73, 0.62] }
+  ];
+  var LIMITS = [[-10, 90], [0, 110], [0, 80]];
+  var THUMB_LIMITS = [[0, 60], [0, 80]];
+  function skeleton(pose) {
+    const f = norm2(pose.f), n = norm2(add(pose.n, f, -dot2(pose.n, f))), s = pose.left ? cross2(f, n) : cross2(n, f);
+    const to = ([a, b, c]) => add(add([f[0] * a, f[1] * a, f[2] * a], s, b), n, c), at = (p) => add(pose.wrist, to(p));
+    const fingers = FINGERS.map((F, i) => {
+      const pts = [at(F.at)], sp = rad(lim(pose.spread && pose.spread[i] || 0, -12, 12));
+      let a = 0;
+      const fwd = spin2(f, n, (pose.left ? 1 : -1) * -sp);
+      F.len.forEach((l, j) => {
+        a += rad(lim(pose.fingers[i][j], ...LIMITS[j]));
+        pts.push(add(pts[j], add(fwd.map((v) => v * Math.cos(a)), n, Math.sin(a)), l));
+      });
+      const end = add(n.map((v) => v * Math.cos(a)), fwd, -Math.sin(a));
+      return { ...F, pts, nail: end.map((v) => -v), dir: norm2(add(pts[3], pts[2], -1)) };
+    });
+    const T2 = pose.thumb, d0 = norm2(to(T2.dir)), h = norm2(to(T2.hinge)), t0 = at([1.6, 2, 0.9]), t1 = add(t0, d0, 4.4);
+    const d1 = spin2(d0, h, rad(lim(T2.bend[0], ...THUMB_LIMITS[0]))), t2 = add(t1, d1, 3.3), d2 = spin2(d1, h, rad(lim(T2.bend[1], ...THUMB_LIMITS[1]))), t3 = add(t2, d2, 2.5);
+    return { f, n, s, at, fingers, thumb: { pts: [t0, t1, t2, t3], dir: d2, nail: norm2(cross2(h, d2)).map((v) => -v) } };
+  }
+  function drawHand(m, pose, g = 900) {
+    const K2 = skeleton(pose), P = { group: g }, w = [[0.2, 1.5], [0, 0.55], [0, -0.55], [0.2, -1.5]];
+    K2.fingers.forEach((F, i) => m.sweep([[...K2.at([w[i][0], w[i][1], 0]), 1.45], [...K2.at([F.at[0] * 0.55, F.at[1] * 0.85, F.at[2] - 0.1]), 1.3], [...F.pts[0], F.r[0] + 0.1]], "hand", P));
+    m.sweep([[...K2.at([1.2, -1.9, 0.6]), 1.5], [...K2.at([5.2, -2.4, 0.7]), 1.35]], "hand", P);
+    const t = K2.thumb.pts;
+    m.sweep([[...t[0], 1.6], [...add(t[0], add(t[1], t[0], -1), 0.55), 1.55], [...t[1], 1.18]], "hand", P);
+    m.sweep([[...t[1], 1], [...K2.at([7.2, 2.7, 0.3]), 0.95]], "hand", P);
+    K2.fingers.forEach((F, i) => {
+      const o2 = { group: g + 1 + i, tone: -0.015 * i };
+      for (let j = 0; j < 3; j++) {
+        const a = F.pts[j], b = F.pts[j + 1], mid = add(a, add(b, a, -1), 0.5);
+        m.sweep([[...a, F.r[j]], [...mid, (F.r[j] + F.r[j + 1]) / 2 * 0.95], [...b, F.r[j + 1]]], "hand", o2);
+      }
+      nail(m, F.pts[3], F.dir, F.nail, F.r[3], o2.group);
+    });
+    const o = { group: g + 6, tone: 0.03 };
+    m.sweep([[...t[1], 1.18], [...add(t[1], add(t[2], t[1], -1), 0.5), 1.02], [...t[2], 1.06]], "hand", o);
+    m.sweep([[...t[2], 1.06], [...t[3], 0.86]], "hand", o);
+    nail(m, t[3], K2.thumb.dir, K2.thumb.nail, 0.86, g + 6, 1.25);
+    return K2;
+  }
+  function nail(m, tip, dir, up, r, group, k = 1) {
+    const c = add(add(tip, up, r * 0.62), dir, r * 0.15);
+    m.sweep([[...add(c, dir, -0.35 * k), 0.42 * k], [...add(c, dir, 0.25 * k), 0.38 * k]], "nail", { line: 0, group });
+  }
+
   // src/gfx/weapons.js
-  var W = 190;
-  var H3 = 160;
+  var W = 150;
+  var H3 = 116;
   var pitch = (a, py, pz) => {
     const c = Math.cos(a), s = Math.sin(a);
     return ([x, y, z]) => [x, py + (y - py) * c + (z - pz) * s, pz + (z - pz) * c - (y - py) * s];
@@ -6624,31 +6690,37 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     m.sweep([at(0.2, r * 1.42), at(0.24, r * 1.46)], "coat", { tone: 0 });
     m.sweep([at(0.26, r * 1.36), at(1, r * 1.9)], "coat", { tone: -0.2 });
   }
-  function rightHand(m, trigger) {
-    const palm = { group: 900 };
-    const K2 = [[2.75, 2.3, 0.1], [3.05, 0.5, 0], [2.95, -1.35, -0.5], [2.5, -3.05, -1.3]], Rk = [1.12, 1.16, 1.1, 0.98];
-    const base2 = [[1.5, 0.3, -7.6], [2, -0.5, -7.8], [2, -1.5, -8], [1.6, -2.5, -8]];
-    K2.forEach((k, i) => m.sweep([[...base2[i], 1.5], [...k, Rk[i]]], "hand", palm));
-    m.sweep([[0.4, -2.2, -7.2, 1.7], [0.9, -3, -3.4, 1.5]], "hand", palm);
-    m.sweep([[0.5, -0.4, -7, 1.75], [-0.7, 1.4, -4.8, 1.55], [-1.3, 2.7, -3.4, 1.2]], "hand", palm);
-    m.sweep([[-1.1, 2.8, -3.4, 1], [0.8, 3.1, -2.6, 0.95], [2.5, 2.6, -0.6, 1]], "hand", palm);
-    const F = [
-      trigger ? [[2.4, 2.9, 3.2, 0.92], [1.6, 2.4, 4.6, 0.84], [0.2, 1.7, 4, 0.76]] : [[1.7, 2.4, 2.3, 0.92], [-1, 2.3, 2, 0.86], [-2.2, 2.2, 0.3, 0.78]],
-      [[1.7, 0.5, 2.3, 0.98], [-1, 0.35, 2, 0.9], [-2.3, 0.3, 0.2, 0.8]],
-      [[1.6, -1.35, 1.8, 0.94], [-1, -1.55, 1.5, 0.86], [-2.3, -1.5, -0.3, 0.77]],
-      [[1.4, -3, 1, 0.84], [-0.9, -3.25, 0.7, 0.76], [-2.05, -3.15, -0.9, 0.68]]
-    ];
-    F.forEach((f, i) => {
-      m.sweep([[...K2[i], Rk[i]], ...f], "hand", { group: 901 + i, tone: -0.02 * i });
-      const t = f[2];
-      m.sweep([[t[0] - 0.5, t[1] + 0.12, t[2] - 0.15, 0.42], [t[0] - 0.42, t[1] + 0.12, t[2] - 0.55, 0.4]], "nail", { line: 0, group: 901 + i });
-    });
-    m.sweep([[-1.3, 2.7, -3.4, 1.2], [-1.95, 3.8, -0.9, 0.98], [-1.75, 4.05, 1.7, 0.84]], "hand", { group: 906, tone: 0.04 });
-    m.sweep([[-1.8, 4.65, 1.5, 0.45], [-1.76, 4.6, 2, 0.4]], "nail", { line: 0, group: 906 });
-  }
+  var gripPose = (trigger) => ({
+    wrist: [1.5, -1, -8.2],
+    f: [0.13, 0, 1],
+    n: [-1, 0, 0.13],
+    fingers: [trigger ? [16, 46, 34] : [72, 88, 42], [74, 88, 45], [76, 90, 45], [78, 92, 48]],
+    spread: [trigger ? 3 : 0, 0, -1, -3],
+    thumb: trigger ? { dir: [0.72, 0.5, 0.5], hinge: [0, 0.6, -0.8], bend: [18, 12] } : { dir: [0.42, 0.82, 0.42], hinge: [0.3, 0.2, -1], bend: [14, 10] }
+    // along the frame; up the back of a sabre's grip
+  });
+  var stockPose = {
+    wrist: [1.7, 1.2, -16.4],
+    f: [0.08, -0.12, 1],
+    n: [-1, -0.1, 0.08],
+    fingers: [[14, 40, 34], [70, 86, 45], [74, 88, 45], [78, 90, 48]],
+    spread: [2, 0, -1, -3],
+    thumb: { dir: [0.62, 0.42, 0.66], hinge: [0, 0.5, -0.9], bend: [30, 20] }
+  };
+  var cradlePose = {
+    left: true,
+    wrist: [-5.2, -1.6, 14.6],
+    f: [0.62, 0.12, 0.78],
+    n: [-0.1, 1, 0],
+    fingers: [[34, 62, 30], [40, 64, 32], [44, 66, 34], [48, 66, 36]],
+    spread: [2, 0, -2, -4],
+    thumb: { dir: [0.72, 0.5, 0.48], hinge: [0.3, 1, 0], bend: [6, 14] }
+  };
+  var POSES = { grip: gripPose(false), trigger: gripPose(true), stock: stockPose, cradle: cradlePose };
+  var rightHand = (m, trigger) => drawHand(m, gripPose(trigger));
   var cam = (eye2, at, focal, cx, cy) => ({ eye: eye2, at, focal, cx, cy });
-  function revolver2(f) {
-    const m = createModel(W, H3, cam([-7.5, 15, -33], [0.5, 2.5, 4], 235, 76, 74));
+  function revolver2(f, view) {
+    const m = createModel(W, H3, view || cam([-7.5, 15, -33], [0.5, 2.5, 4], 146, 44, 56));
     const kick = [0.1, 0.36, 0.22, 0.13][f], cock = f === 3 ? 1.1 : 0;
     m.moved(pitch(kick, -2, -9), () => {
       m.cyl([0, 6.2, 5.4], [0, 6.2, 19.5], 1, 0.92, "iron");
@@ -6670,8 +6742,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     });
     return { img: m.render(), at: m.project(pitch(kick, -2, -9)([0, 6.2, 20])) };
   }
-  function longGun2(f, twin) {
-    const m = createModel(W, H3, cam([-11, 15.5, -27], [-1.5, 1, 16], 178, 82, 78));
+  function longGun2(f, twin, view) {
+    const m = createModel(W, H3, view || cam([-11, 17, -38], [-1.5, 1, 16], 148, 52, 58));
     const kick = [0, 0.12, 0.05, 0.02][f], bolt = !twin && f >= 2 ? f === 2 ? 4.5 : 1.5 : 0, back = [0, -2.5, -1, 0][f];
     m.moved(move(0, 0, back), () => m.moved(pitch(kick, 0, -14), () => {
       if (twin) {
@@ -6697,30 +6769,16 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       m.sweep([[0, 4.5, 4, 1.7], [0, 4.4, 16, 1.75], [0, 4.7, 29, 1.45], [0, 5.1, 32, 1]], "wood", { smooth: 1 });
       m.sweep([[0, 5.3, 31, 1.55], [0, 5.3, 31.6, 1.55]], "gold");
       m.sweep([[0, 1.6, 3, 0.28], [0, -0.2, 2.6, 0.28], [0, -0.5, 0.6, 0.28], [0, 0.8, -1.4, 0.28]], "gold", { smooth: 1 });
-      m.sweep([[0, 4.2, -3, 1.65], [0, 2.4, -7.5, 1.5], [0, 0.4, -12, 1.8], [0, -1.6, -19, 2.7], [0, -3, -26, 3.2]], "wood", { smooth: 1 });
-      m.moved((p) => {
-        const q = pitch(0.42, 0, 0)(p);
-        return [q[0], q[1] + 1.9, q[2] - 5.6];
-      }, () => rightHand(m, true));
-      arm(m, [1.8, -3.4, -13.2], [13, -20, -28], 2.35);
-      leftHand(m);
+      m.sweep([[0, 4.2, -3, 1.6], [0, 2.7, -7, 1.35], [0, 1.4, -11, 1.45], [0, -0.8, -18, 2.4], [0, -2.4, -27, 3]], "wood", { smooth: 1 });
+      drawHand(m, stockPose);
+      arm(m, [1.7, 1, -17], [12, -16, -33], 2.2);
+      drawHand(m, cradlePose, 910);
       arm(m, [-4.6, -3.6, 11.5], [-13, -24, -8], 2.35);
     }));
     return { img: m.render(), at: m.project(pitch(kick, 0, -14)([0, 6.1, 46])) };
   }
-  function leftHand(m) {
-    const palm = { group: 910 }, zs = [23.6, 21.6, 19.6, 17.8], r = [1.05, 1.1, 1.05, 0.92];
-    zs.forEach((z, i) => m.sweep([[-3.9, -2.6, 13.4 + i * -0.3, 1.55], [-1.2, 1.5, z - 0.6, 1.35]], "hand", palm));
-    m.sweep([[-4, -1.6, 13.6, 1.7], [-3.2, 1.4, 17, 1.5], [-3, 2.8, 19.4, 1.15]], "hand", palm);
-    zs.forEach((z, i) => {
-      m.sweep([[-1.2, 1.5, z - 0.6, r[i]], [1.7, 1.9, z, r[i] * 0.92], [2.7, 4.2, z + 0.2, r[i] * 0.86], [1.9, 6.1, z + 0.3, r[i] * 0.76]], "hand", { group: 911 + i });
-      m.sweep([[1.85, 6.6, z + 0.3, 0.42], [1.5, 6.75, z + 0.3, 0.38]], "nail", { line: 0, group: 911 + i });
-    });
-    m.sweep([[-3, 2.8, 19.4, 1.15], [-2.7, 4.6, 22, 0.98], [-2.2, 5.5, 24.8, 0.82]], "hand", { group: 916, tone: 0.04 });
-    m.sweep([[-2.25, 6.05, 24.6, 0.45], [-2.15, 6.1, 25.1, 0.4]], "nail", { line: 0, group: 916 });
-  }
-  function sabre2(f) {
-    const m = createModel(W, H3, cam([-7.5, 13, -33], [0, 6, 4], 200, 88, 88));
+  function sabre2(f, view) {
+    const m = createModel(W, H3, view || cam([-7.5, 13, -33], [0, 6, 4], 128, 56, 74));
     const pose = [(p) => p, (p) => move(4, 5, -2)(roll(-0.75, 0, -6)(p)), (p) => move(-7, -1, 2)(roll(0.7, 0, -6)(p)), (p) => move(-7, 3, 4)(roll(0.95, 0, -6)(p))][f];
     m.moved(pose, () => {
       m.sweep([[0, 5, -0.6, 1.25], [0, 0, -1.2, 1.35], [0, -4.6, -2, 1.3]], "wood", { smooth: 1 });
@@ -6766,13 +6824,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
       }
     }, { outline: false, rim: 0 });
   }
-  var MAKE = { revolver: revolver2, shotgun: (f) => longGun2(f, true), rifle: (f) => longGun2(f, false), sabre: sabre2 };
+  var MAKE = { revolver: revolver2, shotgun: (f, v) => longGun2(f, true, v), rifle: (f, v) => longGun2(f, false, v), sabre: sabre2 };
   function buildFirstPerson() {
     const cv = (f) => toCanvas(f), FPW = { flash: [0, 1, 2].map((v) => cv(muzzle(v))), smear: cv(smear()), cache: /* @__PURE__ */ new Map() };
     const jobs = [];
     for (const k of Object.keys(MAKE)) {
       const done = [];
-      FPW[k] = { x: 240 - W + (k === "sabre" ? 12 : 28), frame: (f) => {
+      FPW[k] = { x: k === "sabre" ? 122 : k === "revolver" ? 118 : 104, frame: (f) => {
         if (!done[f]) {
           const r = MAKE[k](f);
           done[f] = { img: cv(r.img), at: r.at };
@@ -8953,15 +9011,15 @@ void main(){
   function rawBytes(raw) {
     const seen = /* @__PURE__ */ new Set();
     let n = 0;
-    const add = (p) => {
+    const add2 = (p) => {
       if (p && !seen.has(p)) {
         seen.add(p);
         n += bytesOf(p);
       }
     };
-    for (const k in raw.sfx) add(raw.sfx[k]);
-    for (const k in raw.drum) add(raw.drum[k]);
-    for (const k in raw.inst) raw.inst[k].forEach(add);
+    for (const k in raw.sfx) add2(raw.sfx[k]);
+    for (const k in raw.drum) add2(raw.drum[k]);
+    for (const k in raw.inst) raw.inst[k].forEach(add2);
     return n;
   }
   var now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -9018,12 +9076,12 @@ void main(){
         comp.ratio.value = 4;
         comp.attack.value = 3e-3;
         comp.release.value = 0.15;
-        const makeup = G3(1.41), lim = ctx.createDynamicsCompressor();
-        lim.threshold.value = -2;
-        lim.knee.value = 0;
-        lim.ratio.value = 20;
-        lim.attack.value = 1e-3;
-        lim.release.value = 0.08;
+        const makeup = G3(1.41), lim2 = ctx.createDynamicsCompressor();
+        lim2.threshold.value = -2;
+        lim2.knee.value = 0;
+        lim2.ratio.value = 20;
+        lim2.attack.value = 1e-3;
+        lim2.release.value = 0.08;
         master = G3(0.8);
         musicBus = G3(A2.musicVol * MUSIC_LEVEL);
         duckGain = G3(1);
@@ -9032,8 +9090,8 @@ void main(){
         master.connect(hp);
         hp.connect(comp);
         comp.connect(makeup);
-        makeup.connect(lim);
-        lim.connect(ctx.destination);
+        makeup.connect(lim2);
+        lim2.connect(ctx.destination);
         musicBus.connect(duckGain);
         duckGain.connect(master);
         ambBus.connect(master);
@@ -11560,13 +11618,13 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
         ctx.fillStyle = mapColor(L, x, y);
         ctx.fillRect(x0 + x * s, y0 + y * s, s, s);
       }
-      const dot2 = (x, y, col, k = 1) => {
+      const dot3 = (x, y, col, k = 1) => {
         ctx.fillStyle = col;
         const d = Math.max(1, Math.floor(s * k));
         ctx.fillRect(x0 + x * s + (s - d >> 1), y0 + y * s + (s - d >> 1), d, d);
       };
-      for (const c of L.chests) if (L.seen[c.y * L.w + c.x]) dot2(c.x, c.y, c.open ? "#5a4a2a" : "#ffc23a", 1);
-      for (const p2 of L.pickups) if (L.seen[p2.y * L.w + p2.x]) dot2(p2.x, p2.y, ACID, 0.6);
+      for (const c of L.chests) if (L.seen[c.y * L.w + c.x]) dot3(c.x, c.y, c.open ? "#5a4a2a" : "#ffc23a", 1);
+      for (const p2 of L.pickups) if (L.seen[p2.y * L.w + p2.x]) dot3(p2.x, p2.y, ACID, 0.6);
       const p = L.player, blink = (now2 / 300 | 0) % 2;
       for (const e of L.enemies) {
         if (e.dead || !e.awake) continue;
@@ -11585,8 +11643,8 @@ ${DEMO ? `<button id="sTopup">Reset demo credits to ${fmt(DEMO_BALANCE)}</button
           ctx.stroke();
         }
       }
-      for (const e of L.enemies) if (!e.dead && reach(e, p) <= 10 && (e.awake || lineOfSight(L, p.x, p.y, e.x, e.y))) dot2(e.x, e.y, e.elite ? GOLD : blink ? "#ff3030" : "#a01010", 1);
-      dot2(p.x, p.y, "#ffffff", 1);
+      for (const e of L.enemies) if (!e.dead && reach(e, p) <= 10 && (e.awake || lineOfSight(L, p.x, p.y, e.x, e.y))) dot3(e.x, e.y, e.elite ? GOLD : blink ? "#ff3030" : "#a01010", 1);
+      dot3(p.x, p.y, "#ffffff", 1);
       const [dx, dy] = DIRS[p.dir];
       ctx.fillStyle = GOLD;
       if (s >= 4) ctx.fillRect(x0 + p.x * s + s / 2 + dx * s / 2 - 1, y0 + p.y * s + s / 2 + dy * s / 2 - 1, 2, 2);
